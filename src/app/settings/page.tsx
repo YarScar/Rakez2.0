@@ -13,11 +13,11 @@ export const metadata = { title: "Settings" };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const db = getDb();
-  const s = getSettings(db);
-  const workspaces = listWorkspaces(db).filter((w) => w.kind !== "personal" && w.kind !== "jobhunt");
+  const db = await getDb();
+  const s = await getSettings(db);
+  const workspaces = (await listWorkspaces(db)).filter((w) => w.kind !== "personal" && w.kind !== "jobhunt");
   const configured = googleConfigured();
-  const connected = isConnected(db);
+  const connected = await isConnected(db);
   const authOn = Boolean(process.env.NOOK_PASSWORD_HASH);
 
   return (

@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   turbopack: { root: process.cwd() },
-  serverExternalPackages: ["better-sqlite3"],
+  serverExternalPackages: ["pg", "@electric-sql/pglite"],
   poweredByHeader: false,
   async headers() {
     return [

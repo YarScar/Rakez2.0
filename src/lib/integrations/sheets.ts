@@ -22,7 +22,7 @@ export class SandboxSheets implements SheetsClient {
   readonly kind = "sandbox" as const;
   constructor(
     private readonly db: DB,
-    private readonly knownTabs: () => string[],
+    private readonly knownTabs: () => Promise<string[]>,
   ) {}
 
   async listTabs(): Promise<string[]> {
@@ -30,9 +30,9 @@ export class SandboxSheets implements SheetsClient {
   }
 
   async readValues(tab: string): Promise<string[][]> {
-    const rows = this.db
+    const rows = (await this.db
       .prepare("SELECT row_number, values_json FROM sandbox_sheet_rows WHERE tab = ? ORDER BY row_number")
-      .all(tab) as { row_number: number; values_json: string }[];
+      .all(tab)) as { row_number: number; values_json: string }[];
     const out: string[][] = [HEADERS.default!];
     for (const r of rows) {
       while (out.length < r.row_number - 1) out.push([]);
@@ -45,11 +45,11 @@ export class SandboxSheets implements SheetsClient {
     const ins = this.db.prepare(
       "INSERT INTO sandbox_sheet_rows (tab, row_number, values_json) VALUES (?,?,?) ON CONFLICT(tab,row_number) DO NOTHING",
     );
-    this.db.transaction(() => {
+    await this.db.transaction(async () => {
       for (const u of updates) {
         const m = /^'((?:[^']|'')+)'!A(\d+):[EF]\d+$/.exec(u.range);
         if (!m) throw new Error(`Unsupported range ${u.range}`);
-        const info = ins.run(m[1]!.replace(/''/g, "'"), Number(m[2]), JSON.stringify(u.values));
+        const info = await ins.run(m[1]!.replace(/''/g, "'"), Number(m[2]), JSON.stringify(u.values));
         if (info.changes === 0) throw new Error(`Row ${m[2]} is already filled in ${m[1]}; refusing to overwrite.`);
       }
     })();

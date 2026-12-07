@@ -4,7 +4,7 @@ A cozy, personal life-management app: tasks and projects, a time tracker, an
 automated (but always-confirmed) timesheet sync, cute invoice PDFs, income and
 tax set-asides, spending tracking, and a full job-hunt toolkit.
 
-Runs locally on SQLite. Hosting cost: **$0**.
+Runs on Postgres: an embedded one locally, Neon or Supabase (free tiers) when deployed.
 
 ## Run it
 
@@ -14,9 +14,9 @@ npm run dev            # http://localhost:3000
 npm run seed:demo      # optional: fill a database with sample data first
 ```
 
-Data lives in `./data/nook.db` (override with `NOOK_DB_PATH`). Back that one file up and you've backed up everything.
+Locally, with no `DATABASE_URL` set, data lives in an embedded Postgres in `./data/pglite`. Set `DATABASE_URL` (Neon pooled URL, Supabase pooler URL, any Postgres) to use a hosted database instead; tables are created and seeded on first request.
 
-Use it on your phone: run it on your laptop and open `http://<laptop-ip>:3000` on the same Wi-Fi, or deploy to any host with a persistent disk (see Security first).
+Use it on your phone: run it on your laptop and open `http://<laptop-ip>:3000` on the same Wi-Fi, or deploy to Vercel with `DATABASE_URL`, `NOOK_SECRET` and `NOOK_PASSWORD_HASH` set (see Security first).
 
 ## Checks
 
@@ -43,7 +43,7 @@ Ported from the original Rakez app: thirteen short games you can play with your 
 - **Snow globe (3D):** wave your hand to shake a snow globe.
 - **Copycat:** watch a growing pattern of pads and play it back.
 - Every round with at least one point draws a random cat from the album. Cats you have not found yet come first; after that you get repeats.
-- Scores and the album live in the same SQLite file (`play_sessions`, `cat_collection`). The server caps points per game, so a tampered request can't inflate scores.
+- Scores and the album live in the same database (`play_sessions`, `cat_collection`). The server caps points per game, so a tampered request can't inflate scores.
 - **Privacy:** hand tracking (MediaPipe) runs entirely in your browser. The model files are served from this app (`public/mediapipe`, copied from `node_modules` by `npm install`), so nothing is fetched from a CDN, and video is never uploaded. Camera access needs `localhost` or HTTPS.
 - Cat images are in `public/cats`. To add more, drop in a PNG and add a title in `src/lib/domain/play.ts`.
 
@@ -91,7 +91,7 @@ src/lib/services/      database-backed operations, validated with zod
 src/lib/integrations/  Google Sheets/Calendar + the practice sheet
 src/lib/db/            migrations (append-only) and seed
 src/app/               pages, server actions, API routes
-tests/                 vitest; in-memory SQLite per test
+tests/                 vitest; embedded Postgres (PGlite) per test file
 ```
 
 Spending is manual today. Transactions have a `source` + `external_id` unique key, so a bank connection or CSV import can be added later without duplicates.

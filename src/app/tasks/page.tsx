@@ -17,15 +17,15 @@ const PRIORITY = { 1: "high", 2: "normal", 3: "low" } as const;
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const db = getDb();
-  const today = todayFor(db);
-  const workspaces = listWorkspaces(db);
-  const projects = listProjects(db);
+  const db = await getDb();
+  const today = await todayFor(db);
+  const workspaces = await listWorkspaces(db);
+  const projects = await listProjects(db);
   const filterSlug = one(sp.ws);
   const filter = workspaces.find((w) => w.slug === filterSlug);
   const wsById = new Map(workspaces.map((w) => [w.id, w]));
   const pById = new Map(projects.map((p) => [p.id, p]));
-  const all = listTasks(db, { workspaceId: filter?.id, includeDone: true });
+  const all = await listTasks(db, { workspaceId: filter?.id, includeDone: true });
   const lanes: { key: Task["status"]; title: string; tone: "pink" | "sky" | "mint"; items: Task[] }[] = [
     { key: "todo", title: "🌱 To do", tone: "pink", items: all.filter((t) => t.status === "todo") },
     { key: "doing", title: "🔥 Doing", tone: "sky", items: all.filter((t) => t.status === "doing") },

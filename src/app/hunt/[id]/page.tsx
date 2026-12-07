@@ -18,14 +18,14 @@ export default async function ApplicationPage({ params, searchParams }: { params
   const sp = await searchParams;
   const n = Number(id);
   if (!Number.isInteger(n)) notFound();
-  const db = getDb();
-  const app = getApplication(db, n);
+  const db = await getDb();
+  const app = await getApplication(db, n);
   if (!app) notFound();
-  const today = todayFor(db);
-  const events = listEvents(db, n);
-  const interviews = listInterviews(db).filter((i) => i.applicationId === n);
-  const contacts = listContacts(db);
-  const resumes = listResumeVersions(db);
+  const today = await todayFor(db);
+  const events = await listEvents(db, n);
+  const interviews = (await listInterviews(db)).filter((i) => i.applicationId === n);
+  const contacts = await listContacts(db);
+  const resumes = await listResumeVersions(db);
   const here = `/hunt/${n}`;
 
   return (

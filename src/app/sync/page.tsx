@@ -16,9 +16,9 @@ export const metadata = { title: "Sheet sync" };
 
 export default async function SyncPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const db = getDb();
-  const settings = getSettings(db);
-  const today = todayFor(db);
+  const db = await getDb();
+  const settings = await getSettings(db);
+  const today = await todayFor(db);
   const fromQ = one(sp.from);
   const toQ = one(sp.to);
   const bounds = monthBounds(monthOf(today));
@@ -29,7 +29,7 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
   let problem = "";
   let practice: { tab: string; rows: string[][] }[] = [];
   try {
-    const client = getSheetsClient(db);
+    const client = await getSheetsClient(db);
     preview = await previewPush(db, client, { from, to });
     if (client.kind === "sandbox") {
       for (const tab of await client.listTabs()) {
@@ -44,8 +44,8 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
 
   const byDay = new Map<string, NonNullable<typeof preview>["rows"]>();
   for (const r of preview?.rows ?? []) byDay.set(r.workDate, [...(byDay.get(r.workDate) ?? []), r]);
-  const unmapped = countUnmapped(db);
-  const log = listPushLog(db, 6);
+  const unmapped = await countUnmapped(db);
+  const log = await listPushLog(db, 6);
   const here = `/sync?from=${from}&to=${to}`;
 
   return (

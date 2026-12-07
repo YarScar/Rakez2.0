@@ -15,8 +15,8 @@ export const metadata = { title: "Spending" };
 
 export default async function SpendingPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const db = getDb();
-  const today = todayFor(db);
+  const db = await getDb();
+  const today = await todayFor(db);
   const mq = one(sp.m);
   const month = mq && /^\d{4}-(0[1-9]|1[0-2])$/.test(mq) ? mq : monthOf(today);
   const { start, end } = monthBounds(month);
@@ -24,9 +24,9 @@ export default async function SpendingPage({ searchParams }: { searchParams: Pro
   const next = monthOf(addDays(end, 1));
   const here = `/spending?m=${month}`;
 
-  const txns = listTransactions(db, start, end);
-  const cats = spendingByCategory(db, start, end);
-  const m = monthSummary(db, month, today);
+  const txns = await listTransactions(db, start, end);
+  const cats = await spendingByCategory(db, start, end);
+  const m = await monthSummary(db, month, today);
   const personal = txns.filter((t) => t.kind !== "business");
   const wants = personal.filter((t) => t.kind === "want").reduce((s, t) => s + t.amountCents, 0);
   const needs = personal.filter((t) => t.kind === "need").reduce((s, t) => s + t.amountCents, 0);

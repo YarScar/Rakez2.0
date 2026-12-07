@@ -24,7 +24,7 @@ export interface PendingEntry extends SheetEntry {
 }
 
 /** Entries that have a mapped project and have not been sent to the sheet yet. */
-export function listPending(db: DB, range: { from?: string; to?: string } = {}): PendingEntry[] {
+export async function listPending(db: DB, range: { from?: string; to?: string } = {}): Promise<PendingEntry[]> {
   const where = ["t.is_running = 0", "t.sheet_pushed_at IS NULL", "t.duration_sec > 0", "p.sheet_tab IS NOT NULL"];
   const args: unknown[] = [];
   if (range.from) {
@@ -35,14 +35,14 @@ export function listPending(db: DB, range: { from?: string; to?: string } = {}):
     where.push("t.work_date <= ?");
     args.push(range.to);
   }
-  const rows = db
+  const rows = (await db
     .prepare(
       `SELECT t.id, t.work_date, t.duration_sec, t.activity, t.notes, p.id AS project_id, p.name AS project_name,
               p.sheet_tab, p.sheet_layout, p.sheet_project_value
        FROM time_entries t JOIN projects p ON p.id = t.project_id
        WHERE ${where.join(" AND ")} ORDER BY t.work_date, t.id`,
     )
-    .all(...args) as PendingRow[];
+    .all(...args)) as PendingRow[];
   return rows.map((r) => ({
     id: r.id,
     workDate: r.work_date,
@@ -56,14 +56,14 @@ export function listPending(db: DB, range: { from?: string; to?: string } = {}):
 }
 
 /** Entries that cannot be sent because their project has no sheet tab (or no project). */
-export function countUnmapped(db: DB): number {
-  const r = db
+export async function countUnmapped(db: DB): Promise<number> {
+  const r = (await db
     .prepare(
       `SELECT COUNT(*) AS n FROM time_entries t LEFT JOIN projects p ON p.id = t.project_id
        JOIN workspaces w ON w.id = t.workspace_id
        WHERE w.kind = 'inc' AND t.is_running = 0 AND t.sheet_pushed_at IS NULL AND t.duration_sec > 0 AND (p.id IS NULL OR p.sheet_tab IS NULL)`,
     )
-    .get() as { n: number };
+    .get()) as { n: number };
   return r.n;
 }
 
@@ -76,7 +76,7 @@ export interface PushPreview {
 }
 
 async function planFor(db: DB, client: SheetsClient, pending: PendingEntry[]): Promise<{ rows: PlannedRow[]; person: string }> {
-  const person = getSettings(db).personName;
+  const person = (await getSettings(db)).personName;
   const byTab = new Map<string, PendingEntry[]>();
   for (const p of pending) {
     const list = byTab.get(p.mapping.tab) ?? [];
@@ -93,7 +93,7 @@ async function planFor(db: DB, client: SheetsClient, pending: PendingEntry[]): P
 }
 
 export async function previewPush(db: DB, client: SheetsClient, range: { from?: string; to?: string } = {}): Promise<PushPreview> {
-  const pending = listPending(db, range);
+  const pending = await listPending(db, range);
   const { rows, person } = await planFor(db, client, pending);
   const byId = new Map(pending.map((p) => [p.id, p]));
   const detailed = rows.map((r) => {
@@ -123,7 +123,7 @@ export interface PushResult {
 export async function confirmPush(db: DB, client: SheetsClient, entryIds: number[]): Promise<PushResult> {
   if (entryIds.length === 0) return { written: 0, skippedDuplicates: 0, target: client.kind };
   const wanted = new Set(entryIds);
-  const pending = listPending(db).filter((p) => wanted.has(p.id));
+  const pending = (await listPending(db)).filter((p) => wanted.has(p.id));
   if (pending.length === 0) return { written: 0, skippedDuplicates: 0, target: client.kind };
 
   const { rows } = await planFor(db, client, pending);
@@ -134,10 +134,10 @@ export async function confirmPush(db: DB, client: SheetsClient, entryIds: number
   await client.writeRanges(writable.map((r) => ({ range: r.range, values: r.values })));
 
   const stamp = nowIso();
-  db.transaction(() => {
+  await db.transaction(async () => {
     const mark = db.prepare("UPDATE time_entries SET sheet_pushed_at = ? WHERE id = ? AND sheet_pushed_at IS NULL");
-    for (const r of rows) mark.run(stamp, r.entryId);
-    db.prepare("INSERT INTO sheet_pushes (created_at, target, row_count, detail_json) VALUES (?,?,?,?)").run(
+    for (const r of rows) await mark.run(stamp, r.entryId);
+    await db.prepare("INSERT INTO sheet_pushes (created_at, target, row_count, detail_json) VALUES (?,?,?,?)").run(
       stamp,
       client.kind,
       writable.length,
@@ -155,9 +155,9 @@ export interface PushLogItem {
   rowCount: number;
 }
 
-export function listPushLog(db: DB, limit = 10): PushLogItem[] {
-  const rows = db
+export async function listPushLog(db: DB, limit = 10): Promise<PushLogItem[]> {
+  const rows = (await db
     .prepare("SELECT id, created_at, target, row_count FROM sheet_pushes ORDER BY id DESC LIMIT ?")
-    .all(limit) as { id: number; created_at: string; target: string; row_count: number }[];
+    .all(limit)) as { id: number; created_at: string; target: string; row_count: number }[];
   return rows.map((r) => ({ id: r.id, createdAt: r.created_at, target: r.target, rowCount: r.row_count }));
 }

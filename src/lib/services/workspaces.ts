@@ -78,17 +78,17 @@ const toProject = (r: ProjRow): Project => ({
   sheetProjectValue: r.sheet_project_value,
 });
 
-export function listWorkspaces(db: DB): Workspace[] {
-  return (db.prepare("SELECT * FROM workspaces ORDER BY sort, id").all() as WsRow[]).map(toWs);
+export async function listWorkspaces(db: DB): Promise<Workspace[]> {
+  return ((await db.prepare("SELECT * FROM workspaces ORDER BY sort, id").all()) as WsRow[]).map(toWs);
 }
 
-export function getWorkspace(db: DB, id: number): Workspace | null {
-  const r = db.prepare("SELECT * FROM workspaces WHERE id = ?").get(id) as WsRow | undefined;
+export async function getWorkspace(db: DB, id: number): Promise<Workspace | null> {
+  const r = (await db.prepare("SELECT * FROM workspaces WHERE id = ?").get(id)) as WsRow | undefined;
   return r ? toWs(r) : null;
 }
 
-export function getWorkspaceBySlug(db: DB, slug: string): Workspace | null {
-  const r = db.prepare("SELECT * FROM workspaces WHERE slug = ?").get(slug) as WsRow | undefined;
+export async function getWorkspaceBySlug(db: DB, slug: string): Promise<Workspace | null> {
+  const r = (await db.prepare("SELECT * FROM workspaces WHERE slug = ?").get(slug)) as WsRow | undefined;
   return r ? toWs(r) : null;
 }
 
@@ -97,16 +97,16 @@ export const workspacePatchSchema = z.object({
   defaultRateCents: z.number().int().min(0).max(1_000_000).optional(),
 });
 
-export function updateWorkspace(db: DB, id: number, patch: unknown): Workspace {
+export async function updateWorkspace(db: DB, id: number, patch: unknown): Promise<Workspace> {
   const p = workspacePatchSchema.parse(patch);
-  if (p.name !== undefined) db.prepare("UPDATE workspaces SET name = ? WHERE id = ?").run(p.name, id);
-  if (p.defaultRateCents !== undefined) db.prepare("UPDATE workspaces SET default_rate_cents = ? WHERE id = ?").run(p.defaultRateCents, id);
-  const ws = getWorkspace(db, id);
+  if (p.name !== undefined) await db.prepare("UPDATE workspaces SET name = ? WHERE id = ?").run(p.name, id);
+  if (p.defaultRateCents !== undefined) await db.prepare("UPDATE workspaces SET default_rate_cents = ? WHERE id = ?").run(p.defaultRateCents, id);
+  const ws = await getWorkspace(db, id);
   if (!ws) throw new Error("Workspace not found");
   return ws;
 }
 
-export function listProjects(db: DB, opts: { workspaceId?: number; includeDone?: boolean } = {}): Project[] {
+export async function listProjects(db: DB, opts: { workspaceId?: number; includeDone?: boolean } = {}): Promise<Project[]> {
   const where: string[] = [];
   const args: unknown[] = [];
   if (opts.workspaceId !== undefined) {
@@ -115,11 +115,11 @@ export function listProjects(db: DB, opts: { workspaceId?: number; includeDone?:
   }
   if (!opts.includeDone) where.push("status != 'done'");
   const sql = `SELECT * FROM projects ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY name`;
-  return (db.prepare(sql).all(...args) as ProjRow[]).map(toProject);
+  return ((await db.prepare(sql).all(...args)) as ProjRow[]).map(toProject);
 }
 
-export function getProject(db: DB, id: number): Project | null {
-  const r = db.prepare("SELECT * FROM projects WHERE id = ?").get(id) as ProjRow | undefined;
+export async function getProject(db: DB, id: number): Promise<Project | null> {
+  const r = (await db.prepare("SELECT * FROM projects WHERE id = ?").get(id)) as ProjRow | undefined;
   return r ? toProject(r) : null;
 }
 
@@ -135,9 +135,9 @@ export const projectSchema = z.object({
   sheetProjectValue: z.string().trim().max(80).nullable().default(null),
 });
 
-export function createProject(db: DB, input: unknown): Project {
+export async function createProject(db: DB, input: unknown): Promise<Project> {
   const p = projectSchema.parse(input);
-  const info = db
+  const info = await db
     .prepare(
       `INSERT INTO projects (workspace_id, name, invoice_label, billing_type, rate_cents, fixed_price_cents, sheet_tab, sheet_layout, sheet_project_value, created_at)
        VALUES (?,?,?,?,?,?,?,?,?,?)`,
@@ -154,12 +154,12 @@ export function createProject(db: DB, input: unknown): Project {
       p.sheetProjectValue && p.sheetProjectValue.length ? p.sheetProjectValue : null,
       nowIso(),
     );
-  return getProject(db, Number(info.lastInsertRowid))!;
+  return (await getProject(db, Number(info.lastInsertRowid)))!;
 }
 
 export const projectPatchSchema = projectSchema.omit({ workspaceId: true }).partial().extend({ status: z.enum(["active", "paused", "done"]).optional() });
 
-export function updateProject(db: DB, id: number, patch: unknown): Project {
+export async function updateProject(db: DB, id: number, patch: unknown): Promise<Project> {
   const p = projectPatchSchema.parse(patch);
   const cols: string[] = [];
   const args: unknown[] = [];
@@ -176,8 +176,8 @@ export function updateProject(db: DB, id: number, patch: unknown): Project {
   if (p.sheetTab !== undefined) set("sheet_tab", p.sheetTab && p.sheetTab.length ? p.sheetTab : null);
   if (p.sheetLayout !== undefined) set("sheet_layout", p.sheetLayout);
   if (p.sheetProjectValue !== undefined) set("sheet_project_value", p.sheetProjectValue && p.sheetProjectValue.length ? p.sheetProjectValue : null);
-  if (cols.length) db.prepare(`UPDATE projects SET ${cols.join(", ")} WHERE id = ?`).run(...args, id);
-  const out = getProject(db, id);
+  if (cols.length) await db.prepare(`UPDATE projects SET ${cols.join(", ")} WHERE id = ?`).run(...args, id);
+  const out = await getProject(db, id);
   if (!out) throw new Error("Project not found");
   return out;
 }

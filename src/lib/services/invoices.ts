@@ -61,13 +61,13 @@ const toInvoice = (r: Row): Invoice => ({
   paidOn: r.paid_on,
 });
 
-export function getInvoice(db: DB, id: number): Invoice | null {
-  const r = db.prepare("SELECT * FROM invoices WHERE id = ?").get(id) as Row | undefined;
+export async function getInvoice(db: DB, id: number): Promise<Invoice | null> {
+  const r = (await db.prepare("SELECT * FROM invoices WHERE id = ?").get(id)) as Row | undefined;
   return r ? toInvoice(r) : null;
 }
 
-export function listInvoices(db: DB): Invoice[] {
-  return (db.prepare("SELECT * FROM invoices ORDER BY month DESC, id DESC").all() as Row[]).map(toInvoice);
+export async function listInvoices(db: DB): Promise<Invoice[]> {
+  return ((await db.prepare("SELECT * FROM invoices ORDER BY month DESC, id DESC").all()) as Row[]).map(toInvoice);
 }
 
 interface EntryRow {
@@ -83,9 +83,9 @@ interface EntryRow {
 }
 
 /** Entries that belong on this month's invoice: unbilled (or already on this draft), not running. */
-function collectEntries(db: DB, workspaceId: number, month: string, invoiceId: number | null): { ids: number[]; entries: InvoiceEntry[] } {
+async function collectEntries(db: DB, workspaceId: number, month: string, invoiceId: number | null): Promise<{ ids: number[]; entries: InvoiceEntry[] }> {
   const { start, end } = monthBounds(month);
-  const rows = db
+  const rows = (await db
     .prepare(
       `SELECT t.id, t.work_date, t.duration_sec, t.activity, t.tag, t.rate_cents_override,
               p.invoice_label, p.rate_cents AS project_rate, w.default_rate_cents AS default_rate
@@ -96,7 +96,7 @@ function collectEntries(db: DB, workspaceId: number, month: string, invoiceId: n
          AND (t.invoice_id IS NULL OR t.invoice_id = ?)
        ORDER BY t.work_date, t.id`,
     )
-    .all(workspaceId, start, end, invoiceId ?? -1) as EntryRow[];
+    .all(workspaceId, start, end, invoiceId ?? -1)) as EntryRow[];
   return {
     ids: rows.map((r) => r.id),
     entries: rows.map((r) => ({
@@ -118,20 +118,20 @@ export const createInvoiceSchema = z.object({
 export class InvoiceError extends Error {}
 
 /** Create the draft invoice for a month, or refresh it if one is still a draft. */
-export function createOrRefreshInvoice(db: DB, input: unknown, now: Date = new Date()): Invoice {
+export async function createOrRefreshInvoice(db: DB, input: unknown, now: Date = new Date()): Promise<Invoice> {
   const p = createInvoiceSchema.parse(input);
-  const ws = getWorkspace(db, p.workspaceId);
+  const ws = await getWorkspace(db, p.workspaceId);
   if (!ws) throw new InvoiceError("Workspace not found");
-  const settings = getSettings(db);
+  const settings = await getSettings(db);
 
-  return db.transaction(() => {
-    const existing = db.prepare("SELECT * FROM invoices WHERE workspace_id = ? AND month = ?").get(p.workspaceId, p.month) as Row | undefined;
+  return db.transaction(async () => {
+    const existing = (await db.prepare("SELECT * FROM invoices WHERE workspace_id = ? AND month = ?").get(p.workspaceId, p.month)) as Row | undefined;
     if (existing && existing.status !== "draft") {
       throw new InvoiceError(`${existing.number} for this month is already ${existing.status}; it can no longer be regenerated.`);
     }
 
-    if (existing) db.prepare("UPDATE time_entries SET invoice_id = NULL WHERE invoice_id = ?").run(existing.id);
-    const { ids, entries } = collectEntries(db, p.workspaceId, p.month, null);
+    if (existing) await db.prepare("UPDATE time_entries SET invoice_id = NULL WHERE invoice_id = ?").run(existing.id);
+    const { ids, entries } = await collectEntries(db, p.workspaceId, p.month, null);
     const lines = buildInvoiceLines(entries);
     if (lines.length === 0) throw new InvoiceError("No billable hours were logged for that month.");
     const totals = invoiceTotals(lines);
@@ -139,7 +139,7 @@ export function createOrRefreshInvoice(db: DB, input: unknown, now: Date = new D
 
     let invoiceId: number;
     if (existing) {
-      db.prepare("UPDATE invoices SET lines_json = ?, subtotal_cents = ?, total_sec = ?, bill_to = ? WHERE id = ?").run(
+      await db.prepare("UPDATE invoices SET lines_json = ?, subtotal_cents = ?, total_sec = ?, bill_to = ? WHERE id = ?").run(
         JSON.stringify(lines),
         totals.subtotalCents,
         totals.totalSec,
@@ -148,10 +148,10 @@ export function createOrRefreshInvoice(db: DB, input: unknown, now: Date = new D
       );
       invoiceId = existing.id;
     } else {
-      const seq = nextSequence((db.prepare("SELECT number FROM invoices").all() as { number: string }[]).map((r) => r.number));
+      const seq = nextSequence(((await db.prepare("SELECT number FROM invoices").all()) as { number: string }[]).map((r) => r.number));
       const nums = invoiceNumbers(seq, Number(p.month.slice(0, 4)));
-      const issued = today(db, now);
-      const info = db
+      const issued = await today(db, now);
+      const info = await db
         .prepare(
           `INSERT INTO invoices (workspace_id, number, project_ref, year_ref, month, issued_on, bill_to, lines_json, subtotal_cents, total_sec, created_at)
            VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
@@ -160,39 +160,39 @@ export function createOrRefreshInvoice(db: DB, input: unknown, now: Date = new D
       invoiceId = Number(info.lastInsertRowid);
     }
     const link = db.prepare("UPDATE time_entries SET invoice_id = ? WHERE id = ?");
-    for (const id of ids) link.run(invoiceId, id);
-    return getInvoice(db, invoiceId)!;
+    for (const id of ids) await link.run(invoiceId, id);
+    return (await getInvoice(db, invoiceId))!;
   })();
 }
 
-export function markInvoiceSent(db: DB, id: number): Invoice {
-  const inv = getInvoice(db, id);
+export async function markInvoiceSent(db: DB, id: number): Promise<Invoice> {
+  const inv = await getInvoice(db, id);
   if (!inv) throw new InvoiceError("Invoice not found");
   if (inv.status === "paid") throw new InvoiceError("Already paid");
-  db.prepare("UPDATE invoices SET status = 'sent' WHERE id = ?").run(id);
-  return getInvoice(db, id)!;
+  await db.prepare("UPDATE invoices SET status = 'sent' WHERE id = ?").run(id);
+  return (await getInvoice(db, id))!;
 }
 
 /** Marking paid records the income (1099) so taxes and totals stay in step. Idempotent. */
-export function markInvoicePaid(db: DB, id: number, paidOn: string): Invoice {
-  const inv = getInvoice(db, id);
+export async function markInvoicePaid(db: DB, id: number, paidOn: string): Promise<Invoice> {
+  const inv = await getInvoice(db, id);
   if (!inv) throw new InvoiceError("Invoice not found");
   if (inv.status === "paid") return inv;
-  db.transaction(() => {
-    db.prepare("UPDATE invoices SET status = 'paid', paid_on = ? WHERE id = ?").run(paidOn, id);
-    db.prepare(
+  await db.transaction(async () => {
+    await db.prepare("UPDATE invoices SET status = 'paid', paid_on = ? WHERE id = ?").run(paidOn, id);
+    await db.prepare(
       "INSERT INTO incomes (workspace_id, received_on, kind, gross_cents, withheld_cents, note, invoice_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
     ).run(inv.workspaceId, paidOn, "1099", inv.subtotalCents, 0, `Invoice ${inv.number}`, id, nowIso());
   })();
-  return getInvoice(db, id)!;
+  return (await getInvoice(db, id))!;
 }
 
-export function deleteDraftInvoice(db: DB, id: number): void {
-  const inv = getInvoice(db, id);
+export async function deleteDraftInvoice(db: DB, id: number): Promise<void> {
+  const inv = await getInvoice(db, id);
   if (!inv) return;
   if (inv.status !== "draft") throw new InvoiceError("Only drafts can be deleted.");
-  db.transaction(() => {
-    db.prepare("UPDATE time_entries SET invoice_id = NULL WHERE invoice_id = ?").run(id);
-    db.prepare("DELETE FROM invoices WHERE id = ?").run(id);
+  await db.transaction(async () => {
+    await db.prepare("UPDATE time_entries SET invoice_id = NULL WHERE invoice_id = ?").run(id);
+    await db.prepare("DELETE FROM invoices WHERE id = ?").run(id);
   })();
 }

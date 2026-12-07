@@ -6,9 +6,9 @@ import { getSettings, today } from "@/lib/services/settings";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const db = getDb();
-  const blocks = listBlocks(db, { activeOnly: true });
-  const ics = blocksToIcs(blocks, { timeZone: getSettings(db).timezone, from: today(db), calName: "Nook · job hunt blocks" });
+  const db = await getDb();
+  const blocks = await listBlocks(db, { activeOnly: true });
+  const ics = blocksToIcs(blocks, { timeZone: (await getSettings(db)).timezone, from: await today(db), calName: "Nook · job hunt blocks" });
   return new Response(ics, {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",

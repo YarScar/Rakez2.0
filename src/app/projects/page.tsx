@@ -13,13 +13,13 @@ export const metadata = { title: "Projects" };
 
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const db = getDb();
-  const workspaces = listWorkspaces(db).filter((w) => w.kind !== "personal" && w.kind !== "jobhunt");
-  const projects = listProjects(db, { includeDone: true });
+  const db = await getDb();
+  const workspaces = (await listWorkspaces(db)).filter((w) => w.kind !== "personal" && w.kind !== "jobhunt");
+  const projects = await listProjects(db, { includeDone: true });
   let tabs: string[] = [];
   let tabNote = "";
   try {
-    tabs = await getSheetsClient(db).listTabs();
+    tabs = await (await getSheetsClient(db)).listTabs();
   } catch (e) {
     tabNote = e instanceof Error ? e.message : "Could not read the sheet's tabs.";
   }

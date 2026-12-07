@@ -117,7 +117,7 @@ describe("google oauth", () => {
   });
 
   it("stores the refresh token encrypted and refreshes access tokens from it", async () => {
-    const db = testDb();
+    const db = await testDb();
     const fake = (async (_url: string, init?: RequestInit) => {
       const body = String(init?.body);
       if (body.includes("authorization_code")) return new Response(JSON.stringify({ access_token: "a1", expires_in: 3600, refresh_token: "r1" }), { status: 200 });
@@ -125,14 +125,14 @@ describe("google oauth", () => {
       return new Response(JSON.stringify({ access_token: "a2", expires_in: 3600 }), { status: 200 });
     }) as unknown as typeof fetch;
     await completeAuth(db, "code", env, fake);
-    expect(isConnected(db)).toBe(true);
-    const stored = db.prepare("SELECT refresh_token_enc FROM google_tokens").get() as { refresh_token_enc: string };
+    expect(await isConnected(db)).toBe(true);
+    const stored = (await db.prepare("SELECT refresh_token_enc FROM google_tokens").get()) as { refresh_token_enc: string };
     expect(stored.refresh_token_enc).not.toContain("r1");
     expect(await tokenProvider(db, env, fake)()).toBe("a2");
   });
 
   it("explains when Google withholds a refresh token", async () => {
-    const db = testDb();
+    const db = await testDb();
     const fake = (async () => new Response(JSON.stringify({ access_token: "a", expires_in: 1 }), { status: 200 })) as unknown as typeof fetch;
     await expect(completeAuth(db, "code", env, fake)).rejects.toThrow(/refresh token/);
   });

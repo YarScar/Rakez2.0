@@ -238,60 +238,60 @@ describe("streaks", () => {
 describe("play sessions (database)", () => {
   const noon = new Date("2026-12-03T17:00:00Z");
 
-  it("saves a run and gives a cat when points were earned", () => {
-    const db = testDb();
-    const r = finishSession(db, { activity: "notes", points: 7, durationSec: 30, input: "hand" }, noon, () => 0);
+  it("saves a run and gives a cat when points were earned", async () => {
+    const db = await testDb();
+    const r = await finishSession(db, { activity: "notes", points: 7, durationSec: 30, input: "hand" }, noon, () => 0);
     expect(r.points).toBe(7);
     expect(r.reward?.isNew).toBe(true);
     expect(r.reward?.src).toMatch(/^\/cats\/cat-\d\d\.png$/);
-    expect(playStats(db, noon)).toMatchObject({ sessions: 1, totalPoints: 7, streak: 1, playedToday: true, collected: 1, totalCats: CATS.length });
-    expect(recentSessions(db)[0]).toMatchObject({ activity: "notes", points: 7, input: "hand" });
+    expect(await playStats(db, noon)).toMatchObject({ sessions: 1, totalPoints: 7, streak: 1, playedToday: true, collected: 1, totalCats: CATS.length });
+    expect((await recentSessions(db))[0]).toMatchObject({ activity: "notes", points: 7, input: "hand" });
   });
 
-  it("gives no cat for a zero-point run, but still records it", () => {
-    const db = testDb();
-    const r = finishSession(db, { activity: "candles", points: 0, durationSec: 30, input: "pointer" }, noon);
+  it("gives no cat for a zero-point run, but still records it", async () => {
+    const db = await testDb();
+    const r = await finishSession(db, { activity: "candles", points: 0, durationSec: 30, input: "pointer" }, noon);
     expect(r.reward).toBeNull();
     expect(r.cheer).toMatch(/./);
-    expect(playStats(db, noon).sessions).toBe(1);
-    expect(playStats(db, noon).collected).toBe(0);
+    expect((await playStats(db, noon)).sessions).toBe(1);
+    expect((await playStats(db, noon)).collected).toBe(0);
   });
 
-  it("caps points at what an honest run can score", () => {
-    const db = testDb();
-    expect(finishSession(db, { activity: "candles", points: 9999, durationSec: 30, input: "hand" }, noon).points).toBe(ACTIVITIES.candles.maxPoints);
+  it("caps points at what an honest run can score", async () => {
+    const db = await testDb();
+    expect((await finishSession(db, { activity: "candles", points: 9999, durationSec: 30, input: "hand" }, noon)).points).toBe(ACTIVITIES.candles.maxPoints);
   });
 
-  it("fills the album without repeats, then repeats and counts wins", () => {
-    const db = testDb();
+  it("fills the album without repeats, then repeats and counts wins", async () => {
+    const db = await testDb();
     const seen = new Set<string>();
     for (let i = 0; i < CATS.length; i++) {
-      const r = finishSession(db, { activity: "notes", points: 1, durationSec: 30, input: "hand" }, noon);
+      const r = await finishSession(db, { activity: "notes", points: 1, durationSec: 30, input: "hand" }, noon);
       expect(r.reward?.isNew).toBe(true);
       seen.add(r.reward!.key);
     }
     expect(seen.size).toBe(CATS.length);
-    expect(getAlbum(db).every((c) => c.collected && c.timesWon === 1)).toBe(true);
-    const again = finishSession(db, { activity: "notes", points: 1, durationSec: 30, input: "hand" }, noon);
+    expect((await getAlbum(db)).every((c) => c.collected && c.timesWon === 1)).toBe(true);
+    const again = await finishSession(db, { activity: "notes", points: 1, durationSec: 30, input: "hand" }, noon);
     expect(again.reward?.isNew).toBe(false);
-    expect(getAlbum(db).find((c) => c.key === again.reward!.key)?.timesWon).toBe(2);
+    expect((await getAlbum(db)).find((c) => c.key === again.reward!.key)?.timesWon).toBe(2);
   });
 
-  it("rejects nonsense input", () => {
-    const db = testDb();
-    expect(() => finishSession(db, { activity: "nope" as never, points: 1, durationSec: 30, input: "hand" })).toThrow();
-    expect(() => finishSession(db, { activity: "notes", points: -1, durationSec: 30, input: "hand" })).toThrow();
-    expect(() => finishSession(db, { activity: "notes", points: 1.5, durationSec: 30, input: "hand" })).toThrow();
-    expect(() => finishSession(db, { activity: "notes", points: 1, durationSec: 0, input: "hand" })).toThrow();
-    expect(() => finishSession(db, { activity: "notes", points: 1, durationSec: 30, input: "telepathy" as never })).toThrow();
-    expect(playStats(db).sessions).toBe(0);
+  it("rejects nonsense input", async () => {
+    const db = await testDb();
+    await expect(finishSession(db, { activity: "nope" as never, points: 1, durationSec: 30, input: "hand" })).rejects.toThrow();
+    await expect(finishSession(db, { activity: "notes", points: -1, durationSec: 30, input: "hand" })).rejects.toThrow();
+    await expect(finishSession(db, { activity: "notes", points: 1.5, durationSec: 30, input: "hand" })).rejects.toThrow();
+    await expect(finishSession(db, { activity: "notes", points: 1, durationSec: 0, input: "hand" })).rejects.toThrow();
+    await expect(finishSession(db, { activity: "notes", points: 1, durationSec: 30, input: "telepathy" as never })).rejects.toThrow();
+    expect((await playStats(db)).sessions).toBe(0);
   });
 
-  it("tracks bests and streaks across days", () => {
-    const db = testDb();
-    finishSession(db, { activity: "notes", points: 4, durationSec: 30, input: "hand" }, new Date("2026-12-01T17:00:00Z"));
-    finishSession(db, { activity: "notes", points: 9, durationSec: 30, input: "hand" }, new Date("2026-12-02T17:00:00Z"));
-    const stats = playStats(db, noon);
+  it("tracks bests and streaks across days", async () => {
+    const db = await testDb();
+    await finishSession(db, { activity: "notes", points: 4, durationSec: 30, input: "hand" }, new Date("2026-12-01T17:00:00Z"));
+    await finishSession(db, { activity: "notes", points: 9, durationSec: 30, input: "hand" }, new Date("2026-12-02T17:00:00Z"));
+    const stats = await playStats(db, noon);
     expect(stats.best.notes).toBe(9);
     expect(stats.best.calm).toBe(0);
     expect(stats.streak).toBe(2);
@@ -336,26 +336,26 @@ describe("more games", () => {
     expect(paintPoints(7)).toBe(1);
   });
 
-  it("saves a cake round and caps its points", () => {
-    const db = testDb();
-    const r = finishSession(db, { activity: "cake", points: 9999, durationSec: 30, input: "pointer" }, new Date("2026-03-02T15:00:00Z"));
+  it("saves a cake round and caps its points", async () => {
+    const db = await testDb();
+    const r = await finishSession(db, { activity: "cake", points: 9999, durationSec: 30, input: "pointer" }, new Date("2026-03-02T15:00:00Z"));
     expect(r.points).toBe(ACTIVITIES.cake.maxPoints);
-    expect(() => finishSession(db, { activity: "nope" as never, points: 1, durationSec: 5, input: "hand" })).toThrow();
+    await expect(finishSession(db, { activity: "nope" as never, points: 1, durationSec: 5, input: "hand" })).rejects.toThrow();
   });
 
-  it("migrated an old play_sessions table without losing rows", () => {
-    const db = testDb();
-    expect(db.prepare("SELECT COUNT(*) AS n FROM play_sessions").get()).toEqual({ n: 0 });
-    db.prepare("INSERT INTO play_sessions (activity, points, duration_sec, input, played_on, played_at) VALUES ('paint',3,40,'hand','2026-03-02','2026-03-02T15:00:00Z')").run();
-    expect(db.prepare("SELECT activity FROM play_sessions").get()).toEqual({ activity: "paint" });
+  it("migrated an old play_sessions table without losing rows", async () => {
+    const db = await testDb();
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM play_sessions").get()).toEqual({ n: 0 });
+    await db.prepare("INSERT INTO play_sessions (activity, points, duration_sec, input, played_on, played_at) VALUES ('paint',3,40,'hand','2026-03-02','2026-03-02T15:00:00Z')").run();
+    expect(await db.prepare("SELECT activity FROM play_sessions").get()).toEqual({ activity: "paint" });
   });
 });
 
 describe("mice, laser and pet", () => {
-  it("every activity can be saved (guards against schema/key drift)", () => {
-    const db = testDb();
+  it("every activity can be saved (guards against schema/key drift)", async () => {
+    const db = await testDb();
     for (const k of ACTIVITY_KEYS) {
-      expect(() => finishSession(db, { activity: k, points: 1, durationSec: 10, input: "pointer" })).not.toThrow();
+      await expect(finishSession(db, { activity: k, points: 1, durationSec: 10, input: "pointer" })).resolves.toBeDefined();
     }
   });
 

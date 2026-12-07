@@ -28,7 +28,7 @@ export async function GET(req: Request) {
   if (url.searchParams.get("error")) return back({ e: "Google sign-in was cancelled." });
   if (!expected || !same(state, expected) || !code) return back({ e: "That sign-in link was not valid. Please try again." });
   try {
-    await completeAuth(getDb(), code);
+    await completeAuth(await getDb(), code);
     return back({ ok: "Google connected ✨" });
   } catch (err) {
     console.error(err);

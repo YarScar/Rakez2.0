@@ -93,37 +93,37 @@ export const applicationSchema = z.object({
   coverLetter: text(10_000),
 });
 
-export function getApplication(db: DB, id: number): Application | null {
-  const r = db.prepare("SELECT * FROM applications WHERE id = ?").get(id) as AppRow | undefined;
+export async function getApplication(db: DB, id: number): Promise<Application | null> {
+  const r = (await db.prepare("SELECT * FROM applications WHERE id = ?").get(id)) as AppRow | undefined;
   return r ? toApp(r) : null;
 }
 
-function logEvent(db: DB, applicationId: number, on: string, kind: string, note = ""): void {
-  db.prepare("INSERT INTO application_events (application_id, occurred_on, kind, note) VALUES (?,?,?,?)").run(applicationId, on, kind, note);
+async function logEvent(db: DB, applicationId: number, on: string, kind: string, note = ""): Promise<void> {
+  await db.prepare("INSERT INTO application_events (application_id, occurred_on, kind, note) VALUES (?,?,?,?)").run(applicationId, on, kind, note);
 }
 
-export function createApplication(db: DB, input: unknown, today: string): Application {
+export async function createApplication(db: DB, input: unknown, today: string): Promise<Application> {
   const a = applicationSchema.parse(input);
   const appliedOn = a.stage === "saved" ? a.appliedOn : (a.appliedOn ?? today);
   const followUp = a.followUpOn ?? (a.stage === "saved" ? null : suggestedFollowUp(a.stage, appliedOn ?? today));
   const now = nowIso();
-  const id = db.transaction(() => {
-    const info = db
+  const id = await db.transaction(async () => {
+    const info = await db
       .prepare(
         `INSERT INTO applications (company, role, url, stage, applied_on, follow_up_on, contact_id, resume_id, location, salary_note, source, notes, cover_letter, created_at, updated_at)
          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       )
       .run(a.company, a.role, a.url, a.stage, appliedOn, followUp, a.contactId, a.resumeId, a.location, a.salaryNote, a.source, a.notes, a.coverLetter, now, now);
     const newId = Number(info.lastInsertRowid);
-    logEvent(db, newId, today, "created", a.stage);
+    await logEvent(db, newId, today, "created", a.stage);
     return newId;
   })();
-  return getApplication(db, id)!;
+  return (await getApplication(db, id))!;
 }
 
 export const applicationPatchSchema = applicationSchema.partial();
 
-export function updateApplication(db: DB, id: number, patch: unknown): Application {
+export async function updateApplication(db: DB, id: number, patch: unknown): Promise<Application> {
   const p = applicationPatchSchema.parse(patch);
   const map: Record<string, string> = {
     company: "company",
@@ -149,58 +149,58 @@ export function updateApplication(db: DB, id: number, patch: unknown): Applicati
   if (cols.length) {
     cols.push("updated_at = ?");
     args.push(nowIso());
-    db.prepare(`UPDATE applications SET ${cols.join(", ")} WHERE id = ?`).run(...args, id);
+    await db.prepare(`UPDATE applications SET ${cols.join(", ")} WHERE id = ?`).run(...args, id);
   }
-  const a = getApplication(db, id);
+  const a = await getApplication(db, id);
   if (!a) throw new Error("Application not found");
   return a;
 }
 
-export function moveStage(db: DB, id: number, stage: Stage, today: string): Application {
+export async function moveStage(db: DB, id: number, stage: Stage, today: string): Promise<Application> {
   if (!STAGES.includes(stage)) throw new Error("Unknown stage");
-  const a = getApplication(db, id);
+  const a = await getApplication(db, id);
   if (!a) throw new Error("Application not found");
   if (a.stage === stage) return a;
   const appliedOn = a.appliedOn ?? (stage === "saved" ? null : today);
   const followUp = suggestedFollowUp(stage, today);
-  db.transaction(() => {
-    db.prepare("UPDATE applications SET stage = ?, applied_on = ?, follow_up_on = ?, updated_at = ? WHERE id = ?").run(stage, appliedOn, followUp, nowIso(), id);
-    logEvent(db, id, today, "stage", `${a.stage} → ${stage}`);
+  await db.transaction(async () => {
+    await db.prepare("UPDATE applications SET stage = ?, applied_on = ?, follow_up_on = ?, updated_at = ? WHERE id = ?").run(stage, appliedOn, followUp, nowIso(), id);
+    await logEvent(db, id, today, "stage", `${a.stage} → ${stage}`);
   })();
-  return getApplication(db, id)!;
+  return (await getApplication(db, id))!;
 }
 
-export function snoozeFollowUp(db: DB, id: number, newDate: string): void {
+export async function snoozeFollowUp(db: DB, id: number, newDate: string): Promise<void> {
   if (!isIsoDate(newDate)) throw new Error("Bad date");
-  db.prepare("UPDATE applications SET follow_up_on = ?, updated_at = ? WHERE id = ?").run(newDate, nowIso(), id);
+  await db.prepare("UPDATE applications SET follow_up_on = ?, updated_at = ? WHERE id = ?").run(newDate, nowIso(), id);
 }
 
-export function markFollowedUp(db: DB, id: number, today: string): void {
-  db.transaction(() => {
-    db.prepare("UPDATE applications SET follow_up_on = NULL, updated_at = ? WHERE id = ?").run(nowIso(), id);
-    logEvent(db, id, today, "follow-up", "Followed up");
+export async function markFollowedUp(db: DB, id: number, today: string): Promise<void> {
+  await db.transaction(async () => {
+    await db.prepare("UPDATE applications SET follow_up_on = NULL, updated_at = ? WHERE id = ?").run(nowIso(), id);
+    await logEvent(db, id, today, "follow-up", "Followed up");
   })();
 }
 
-export function deleteApplication(db: DB, id: number): void {
-  db.prepare("DELETE FROM applications WHERE id = ?").run(id);
+export async function deleteApplication(db: DB, id: number): Promise<void> {
+  await db.prepare("DELETE FROM applications WHERE id = ?").run(id);
 }
 
-export function listApplications(db: DB, opts: { activeOnly?: boolean } = {}): Application[] {
+export async function listApplications(db: DB, opts: { activeOnly?: boolean } = {}): Promise<Application[]> {
   const where = opts.activeOnly ? `WHERE stage IN (${ACTIVE_STAGES.map(() => "?").join(",")})` : "";
   const sql = `SELECT * FROM applications ${where} ORDER BY updated_at DESC, id DESC`;
-  return (db.prepare(sql).all(...(opts.activeOnly ? ACTIVE_STAGES : [])) as AppRow[]).map(toApp);
+  return ((await db.prepare(sql).all(...(opts.activeOnly ? ACTIVE_STAGES : []))) as AppRow[]).map(toApp);
 }
 
-export function followUpsDue(db: DB, today: string): Application[] {
-  return listApplications(db, { activeOnly: true })
+export async function followUpsDue(db: DB, today: string): Promise<Application[]> {
+  return (await listApplications(db, { activeOnly: true }))
     .filter((a) => isFollowUpDue({ id: a.id, stage: a.stage, followUpOn: a.followUpOn }, today))
     .sort((a, b) => (a.followUpOn ?? "").localeCompare(b.followUpOn ?? ""));
 }
 
-export function listEvents(db: DB, applicationId: number): { occurredOn: string; kind: string; note: string }[] {
+export async function listEvents(db: DB, applicationId: number): Promise<{ occurredOn: string; kind: string; note: string }[]> {
   return (
-    db.prepare("SELECT occurred_on, kind, note FROM application_events WHERE application_id = ? ORDER BY id DESC").all(applicationId) as {
+    (await db.prepare("SELECT occurred_on, kind, note FROM application_events WHERE application_id = ? ORDER BY id DESC").all(applicationId)) as {
       occurred_on: string;
       kind: string;
       note: string;
@@ -208,9 +208,9 @@ export function listEvents(db: DB, applicationId: number): { occurredOn: string;
   ).map((r) => ({ occurredOn: r.occurred_on, kind: r.kind, note: r.note }));
 }
 
-export function stageCounts(db: DB): Record<Stage, number> {
+export async function stageCounts(db: DB): Promise<Record<Stage, number>> {
   const out = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<Stage, number>;
-  for (const r of db.prepare("SELECT stage, COUNT(*) AS n FROM applications GROUP BY stage").all() as { stage: Stage; n: number }[]) out[r.stage] = r.n;
+  for (const r of (await db.prepare("SELECT stage, COUNT(*) AS n FROM applications GROUP BY stage").all()) as { stage: Stage; n: number }[]) out[r.stage] = r.n;
   return out;
 }
 
@@ -259,20 +259,20 @@ const toContact = (r: ContactRow): Contact => ({
   lastContactedOn: r.last_contacted_on,
 });
 
-export function addContact(db: DB, input: unknown): Contact {
+export async function addContact(db: DB, input: unknown): Promise<Contact> {
   const c = contactSchema.parse(input);
-  const info = db
+  const info = await db
     .prepare("INSERT INTO contacts (name, company, role, email, linkedin, notes, last_contacted_on, created_at) VALUES (?,?,?,?,?,?,?,?)")
     .run(c.name, c.company, c.role, c.email, c.linkedin, c.notes, c.lastContactedOn, nowIso());
-  return toContact(db.prepare("SELECT * FROM contacts WHERE id = ?").get(Number(info.lastInsertRowid)) as ContactRow);
+  return toContact((await db.prepare("SELECT * FROM contacts WHERE id = ?").get(Number(info.lastInsertRowid))) as ContactRow);
 }
 
-export function listContacts(db: DB): Contact[] {
-  return (db.prepare("SELECT * FROM contacts ORDER BY name COLLATE NOCASE").all() as ContactRow[]).map(toContact);
+export async function listContacts(db: DB): Promise<Contact[]> {
+  return ((await db.prepare("SELECT * FROM contacts ORDER BY name COLLATE NOCASE").all()) as ContactRow[]).map(toContact);
 }
 
-export function deleteContact(db: DB, id: number): void {
-  db.prepare("DELETE FROM contacts WHERE id = ?").run(id);
+export async function deleteContact(db: DB, id: number): Promise<void> {
+  await db.prepare("DELETE FROM contacts WHERE id = ?").run(id);
 }
 
 /* ------------------------------ resume versions ------------------------------ */
@@ -283,14 +283,14 @@ export interface ResumeVersion {
   notes: string;
 }
 
-export function addResumeVersion(db: DB, input: unknown): ResumeVersion {
+export async function addResumeVersion(db: DB, input: unknown): Promise<ResumeVersion> {
   const r = z.object({ name: z.string().trim().min(1).max(80), notes: text(500) }).parse(input);
-  const info = db.prepare("INSERT INTO resume_versions (name, notes, created_at) VALUES (?,?,?)").run(r.name, r.notes, nowIso());
+  const info = await db.prepare("INSERT INTO resume_versions (name, notes, created_at) VALUES (?,?,?)").run(r.name, r.notes, nowIso());
   return { id: Number(info.lastInsertRowid), name: r.name, notes: r.notes };
 }
 
-export function listResumeVersions(db: DB): ResumeVersion[] {
-  return db.prepare("SELECT id, name, notes FROM resume_versions ORDER BY name COLLATE NOCASE").all() as ResumeVersion[];
+export async function listResumeVersions(db: DB): Promise<ResumeVersion[]> {
+  return (await db.prepare("SELECT id, name, notes FROM resume_versions ORDER BY name COLLATE NOCASE").all()) as ResumeVersion[];
 }
 
 /* -------------------------------- interviews -------------------------------- */
@@ -340,10 +340,10 @@ const toInterview = (r: InterviewRow): Interview => ({
   role: r.role,
 });
 
-export function addInterview(db: DB, input: unknown, today: string): Interview {
+export async function addInterview(db: DB, input: unknown, today: string): Promise<Interview> {
   const i = interviewSchema.parse(input);
-  db.transaction(() => {
-    db.prepare("INSERT INTO interviews (application_id, scheduled_on, scheduled_time, kind, prep_notes, debrief, created_at) VALUES (?,?,?,?,?,?,?)").run(
+  await db.transaction(async () => {
+    await db.prepare("INSERT INTO interviews (application_id, scheduled_on, scheduled_time, kind, prep_notes, debrief, created_at) VALUES (?,?,?,?,?,?,?)").run(
       i.applicationId,
       i.scheduledOn,
       i.scheduledTime,
@@ -352,23 +352,23 @@ export function addInterview(db: DB, input: unknown, today: string): Interview {
       i.debrief,
       nowIso(),
     );
-    const app = getApplication(db, i.applicationId);
-    if (app && ["saved", "applied", "screen"].includes(app.stage)) moveStage(db, i.applicationId, "interview", today);
+    const app = await getApplication(db, i.applicationId);
+    if (app && ["saved", "applied", "screen"].includes(app.stage)) await moveStage(db, i.applicationId, "interview", today);
   })();
-  const row = db.prepare("SELECT * FROM interviews WHERE application_id = ? ORDER BY id DESC LIMIT 1").get(i.applicationId) as InterviewRow;
+  const row = (await db.prepare("SELECT * FROM interviews WHERE application_id = ? ORDER BY id DESC LIMIT 1").get(i.applicationId)) as InterviewRow;
   return toInterview(row);
 }
 
-export function updateInterviewNotes(db: DB, id: number, patch: { prepNotes?: string; debrief?: string }): void {
+export async function updateInterviewNotes(db: DB, id: number, patch: { prepNotes?: string; debrief?: string }): Promise<void> {
   const p = z.object({ prepNotes: z.string().max(8000).optional(), debrief: z.string().max(8000).optional() }).parse(patch);
-  if (p.prepNotes !== undefined) db.prepare("UPDATE interviews SET prep_notes = ? WHERE id = ?").run(p.prepNotes, id);
-  if (p.debrief !== undefined) db.prepare("UPDATE interviews SET debrief = ? WHERE id = ?").run(p.debrief, id);
+  if (p.prepNotes !== undefined) await db.prepare("UPDATE interviews SET prep_notes = ? WHERE id = ?").run(p.prepNotes, id);
+  if (p.debrief !== undefined) await db.prepare("UPDATE interviews SET debrief = ? WHERE id = ?").run(p.debrief, id);
 }
 
-export function listInterviews(db: DB, opts: { from?: string } = {}): Interview[] {
+export async function listInterviews(db: DB, opts: { from?: string } = {}): Promise<Interview[]> {
   const sql = `SELECT i.*, a.company, a.role FROM interviews i JOIN applications a ON a.id = i.application_id
     ${opts.from ? "WHERE i.scheduled_on >= ?" : ""} ORDER BY i.scheduled_on, i.scheduled_time`;
-  return (db.prepare(sql).all(...(opts.from ? [opts.from] : [])) as InterviewRow[]).map(toInterview);
+  return ((await db.prepare(sql).all(...(opts.from ? [opts.from] : []))) as InterviewRow[]).map(toInterview);
 }
 
 /* ------------------------------ networking events ------------------------------ */
@@ -393,31 +393,31 @@ export const networkingSchema = z.object({
 });
 
 /** Logging an event also records its hours as job-hunt time, so the weekly totals stay honest. */
-export function addNetworkingEvent(db: DB, input: unknown): NetworkingEvent {
+export async function addNetworkingEvent(db: DB, input: unknown): Promise<NetworkingEvent> {
   const n = networkingSchema.parse(input);
-  const ws = getWorkspaceBySlug(db, "jobhunt");
+  const ws = await getWorkspaceBySlug(db, "jobhunt");
   if (!ws) throw new Error("Job hunt workspace is missing");
-  return db.transaction(() => {
+  return db.transaction(async () => {
     let entryId: number | null = null;
     if (n.durationSec > 0) {
-      entryId = addEntry(db, {
+      entryId = (await addEntry(db, {
         workspaceId: ws.id,
         activity: "Networking",
         notes: n.name,
         workDate: n.eventDate,
         durationSec: n.durationSec,
-      }).id;
+      })).id;
     }
-    const info = db
+    const info = await db
       .prepare("INSERT INTO networking_events (name, event_date, location, duration_sec, people_met, notes, time_entry_id, created_at) VALUES (?,?,?,?,?,?,?,?)")
       .run(n.name, n.eventDate, n.location, n.durationSec, n.peopleMet, n.notes, entryId, nowIso());
     return { id: Number(info.lastInsertRowid), name: n.name, eventDate: n.eventDate, location: n.location, durationSec: n.durationSec, peopleMet: n.peopleMet, notes: n.notes };
   })();
 }
 
-export function listNetworkingEvents(db: DB, limit = 20): NetworkingEvent[] {
+export async function listNetworkingEvents(db: DB, limit = 20): Promise<NetworkingEvent[]> {
   return (
-    db.prepare("SELECT * FROM networking_events ORDER BY event_date DESC, id DESC LIMIT ?").all(limit) as {
+    (await db.prepare("SELECT * FROM networking_events ORDER BY event_date DESC, id DESC LIMIT ?").all(limit)) as {
       id: number;
       name: string;
       event_date: string;
@@ -442,22 +442,22 @@ export interface WeeklyStats {
   interviewsUpcoming: number;
 }
 
-export function weeklyStats(db: DB, today: string): WeeklyStats {
+export async function weeklyStats(db: DB, today: string): Promise<WeeklyStats> {
   const weekStart = startOfWeek(today);
   const weekEnd = endOfWeek(today);
-  const s = getSettings(db);
-  const ws = getWorkspaceBySlug(db, "jobhunt");
-  const one = (sql: string, ...args: unknown[]) => ((db.prepare(sql).get(...args) as { v: number | null }).v ?? 0);
+  const s = await getSettings(db);
+  const ws = await getWorkspaceBySlug(db, "jobhunt");
+  const one = async (sql: string, ...args: unknown[]) => (((await db.prepare(sql).get(...args)) as { v: number | null }).v ?? 0);
   return {
     weekStart,
     weekEnd,
-    applicationsSent: one("SELECT COUNT(*) AS v FROM applications WHERE applied_on BETWEEN ? AND ? AND stage != 'saved'", weekStart, weekEnd),
+    applicationsSent: await one("SELECT COUNT(*) AS v FROM applications WHERE applied_on BETWEEN ? AND ? AND stage != 'saved'", weekStart, weekEnd),
     applicationsGoal: s.weeklyApplicationsGoal,
     hoursSec: ws
-      ? one("SELECT SUM(duration_sec) AS v FROM time_entries WHERE workspace_id = ? AND is_running = 0 AND work_date BETWEEN ? AND ?", ws.id, weekStart, weekEnd)
+      ? await one("SELECT SUM(duration_sec) AS v FROM time_entries WHERE workspace_id = ? AND is_running = 0 AND work_date BETWEEN ? AND ?", ws.id, weekStart, weekEnd)
       : 0,
     hoursGoalSec: Math.round(s.weeklyJobhuntHoursGoal * 3600),
-    networkingEvents: one("SELECT COUNT(*) AS v FROM networking_events WHERE event_date BETWEEN ? AND ?", weekStart, weekEnd),
-    interviewsUpcoming: one("SELECT COUNT(*) AS v FROM interviews WHERE scheduled_on >= ?", today),
+    networkingEvents: await one("SELECT COUNT(*) AS v FROM networking_events WHERE event_date BETWEEN ? AND ?", weekStart, weekEnd),
+    interviewsUpcoming: await one("SELECT COUNT(*) AS v FROM interviews WHERE scheduled_on >= ?", today),
   };
 }

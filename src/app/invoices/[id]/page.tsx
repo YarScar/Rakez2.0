@@ -13,10 +13,10 @@ export default async function InvoicePreview({ params }: { params: Promise<{ id:
   const { id } = await params;
   const n = Number(id);
   if (!Number.isInteger(n)) notFound();
-  const db = getDb();
-  const inv = getInvoice(db, n);
+  const db = await getDb();
+  const inv = await getInvoice(db, n);
   if (!inv) notFound();
-  const s = getSettings(db);
+  const s = await getSettings(db);
   return (
     <>
       <PageHead title={`🧾 ${inv.number}`} sub="This is how it will look in the PDF.">

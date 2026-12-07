@@ -54,20 +54,20 @@ export const incomeSchema = z
   })
   .refine((v) => v.withheldCents <= v.grossCents, { message: "Withholding cannot exceed gross pay", path: ["withheldCents"] });
 
-export function addIncome(db: DB, input: unknown): Income {
+export async function addIncome(db: DB, input: unknown): Promise<Income> {
   const i = incomeSchema.parse(input);
-  const info = db
+  const info = await db
     .prepare("INSERT INTO incomes (workspace_id, received_on, kind, gross_cents, withheld_cents, note, created_at) VALUES (?,?,?,?,?,?,?)")
     .run(i.workspaceId, i.receivedOn, i.kind, i.grossCents, i.withheldCents, i.note, nowIso());
-  return toIncome(db.prepare("SELECT * FROM incomes WHERE id = ?").get(Number(info.lastInsertRowid)) as IncomeRow);
+  return toIncome((await db.prepare("SELECT * FROM incomes WHERE id = ?").get(Number(info.lastInsertRowid))) as IncomeRow);
 }
 
-export function listIncome(db: DB, from: string, to: string): Income[] {
-  return (db.prepare("SELECT * FROM incomes WHERE received_on BETWEEN ? AND ? ORDER BY received_on DESC, id DESC").all(from, to) as IncomeRow[]).map(toIncome);
+export async function listIncome(db: DB, from: string, to: string): Promise<Income[]> {
+  return ((await db.prepare("SELECT * FROM incomes WHERE received_on BETWEEN ? AND ? ORDER BY received_on DESC, id DESC").all(from, to)) as IncomeRow[]).map(toIncome);
 }
 
-export function deleteIncome(db: DB, id: number): void {
-  db.prepare("DELETE FROM incomes WHERE id = ?").run(id);
+export async function deleteIncome(db: DB, id: number): Promise<void> {
+  await db.prepare("DELETE FROM incomes WHERE id = ?").run(id);
 }
 
 /* --------------------------- transactions -------------------------- */
@@ -142,30 +142,30 @@ export const transactionSchema = z.object({
 
 export class DuplicateTransactionError extends Error {}
 
-export function addTransaction(db: DB, input: unknown): Transaction {
+export async function addTransaction(db: DB, input: unknown): Promise<Transaction> {
   const t = transactionSchema.parse(input);
   try {
-    const info = db
+    const info = await db
       .prepare(
         `INSERT INTO transactions (occurred_on, amount_cents, merchant, category, kind, note, source, account, external_id, created_at)
          VALUES (?,?,?,?,?,?,?,?,?,?)`,
       )
       .run(t.occurredOn, t.amountCents, t.merchant, t.category, t.kind, t.note, t.source, t.account, t.externalId, nowIso());
-    return toTxn(db.prepare("SELECT * FROM transactions WHERE id = ?").get(Number(info.lastInsertRowid)) as TxnRow);
+    return toTxn((await db.prepare("SELECT * FROM transactions WHERE id = ?").get(Number(info.lastInsertRowid))) as TxnRow);
   } catch (e) {
-    if (e instanceof Error && /UNIQUE constraint failed/.test(e.message)) {
+    if (e instanceof Error && /UNIQUE constraint failed|duplicate key value|unique constraint/i.test(e.message)) {
       throw new DuplicateTransactionError("That transaction was already imported.");
     }
     throw e;
   }
 }
 
-export function listTransactions(db: DB, from: string, to: string): Transaction[] {
-  return (db.prepare("SELECT * FROM transactions WHERE occurred_on BETWEEN ? AND ? ORDER BY occurred_on DESC, id DESC").all(from, to) as TxnRow[]).map(toTxn);
+export async function listTransactions(db: DB, from: string, to: string): Promise<Transaction[]> {
+  return ((await db.prepare("SELECT * FROM transactions WHERE occurred_on BETWEEN ? AND ? ORDER BY occurred_on DESC, id DESC").all(from, to)) as TxnRow[]).map(toTxn);
 }
 
-export function deleteTransaction(db: DB, id: number): void {
-  db.prepare("DELETE FROM transactions WHERE id = ?").run(id);
+export async function deleteTransaction(db: DB, id: number): Promise<void> {
+  await db.prepare("DELETE FROM transactions WHERE id = ?").run(id);
 }
 
 export interface CategoryTotal {
@@ -174,19 +174,19 @@ export interface CategoryTotal {
   count: number;
 }
 
-export function spendingByCategory(db: DB, from: string, to: string): CategoryTotal[] {
+export async function spendingByCategory(db: DB, from: string, to: string): Promise<CategoryTotal[]> {
   return (
-    db
+    (await db
       .prepare(
         `SELECT category, SUM(amount_cents) AS cents, COUNT(*) AS count FROM transactions
          WHERE kind != 'business' AND occurred_on BETWEEN ? AND ? GROUP BY category ORDER BY cents DESC`,
       )
-      .all(from, to) as { category: string; cents: number; count: number }[]
+      .all(from, to)) as { category: string; cents: number; count: number }[]
   ).map((r) => ({ category: r.category, cents: r.cents, count: r.count }));
 }
 
-function sum(db: DB, sql: string, ...args: unknown[]): number {
-  const r = db.prepare(sql).get(...args) as { v: number | null };
+async function sum(db: DB, sql: string, ...args: unknown[]): Promise<number> {
+  const r = (await db.prepare(sql).get(...args)) as { v: number | null };
   return r.v ?? 0;
 }
 
@@ -205,13 +205,13 @@ export interface YearToDate {
   estimate: TaxEstimate;
 }
 
-export function yearToDate(db: DB, year: number, today: string): YearToDate {
+export async function yearToDate(db: DB, year: number, today: string): Promise<YearToDate> {
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
-  const gross1099 = sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='1099' AND received_on BETWEEN ? AND ?", from, to);
-  const w2Gross = sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", from, to);
-  const w2Withheld = sum(db, "SELECT SUM(withheld_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", from, to);
-  const businessExpenses = sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind='business' AND occurred_on BETWEEN ? AND ?", from, to);
+  const gross1099 = await sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='1099' AND received_on BETWEEN ? AND ?", from, to);
+  const w2Gross = await sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", from, to);
+  const w2Withheld = await sum(db, "SELECT SUM(withheld_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", from, to);
+  const businessExpenses = await sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind='business' AND occurred_on BETWEEN ? AND ?", from, to);
   const netProfit = Math.max(0, gross1099 - businessExpenses);
 
   const thisYear = Number(today.slice(0, 4));
@@ -234,16 +234,16 @@ export interface MonthSummary {
   split: SplitResult;
 }
 
-export function monthSummary(db: DB, month: string, today: string): MonthSummary {
+export async function monthSummary(db: DB, month: string, today: string): Promise<MonthSummary> {
   const { start, end } = monthBounds(month);
   const year = Number(month.slice(0, 4));
-  const ytd = yearToDate(db, year, today);
-  const gross1099 = sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='1099' AND received_on BETWEEN ? AND ?", start, end);
-  const w2Net = sum(db, "SELECT SUM(gross_cents - withheld_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", start, end);
-  const businessExpenses = sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind='business' AND occurred_on BETWEEN ? AND ?", start, end);
-  const spent = sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind != 'business' AND occurred_on BETWEEN ? AND ?", start, end);
+  const ytd = await yearToDate(db, year, today);
+  const gross1099 = await sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='1099' AND received_on BETWEEN ? AND ?", start, end);
+  const w2Net = await sum(db, "SELECT SUM(gross_cents - withheld_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", start, end);
+  const businessExpenses = await sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind='business' AND occurred_on BETWEEN ? AND ?", start, end);
+  const spent = await sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind != 'business' AND occurred_on BETWEEN ? AND ?", start, end);
   const taxSetAside = Math.round(Math.max(0, gross1099 - businessExpenses) * ytd.estimate.setAsideRate);
-  const s = getSettings(db);
+  const s = await getSettings(db);
   const earnings = gross1099 + w2Net;
   const split = computeSplit({
     earnings,

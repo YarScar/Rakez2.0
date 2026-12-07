@@ -58,25 +58,25 @@ export async function completeAuth(db: DB, code: string, env: NodeJS.ProcessEnv 
     fetchImpl,
   );
   if (!t.refresh_token) throw new IntegrationError("Google did not return a refresh token. Remove Nook from your Google account's connected apps and try again.");
-  db.prepare(
+  await db.prepare(
     `INSERT INTO google_tokens (id, refresh_token_enc, scope, connected_at) VALUES (1,?,?,?)
      ON CONFLICT(id) DO UPDATE SET refresh_token_enc = excluded.refresh_token_enc, scope = excluded.scope, connected_at = excluded.connected_at`,
   ).run(encryptSecret(t.refresh_token, env.NOOK_SECRET!), t.scope ?? SCOPES.join(" "), nowIso());
 }
 
-export function isConnected(db: DB): boolean {
-  return Boolean(db.prepare("SELECT 1 FROM google_tokens WHERE id = 1").get());
+export async function isConnected(db: DB): Promise<boolean> {
+  return Boolean(await db.prepare("SELECT 1 FROM google_tokens WHERE id = 1").get());
 }
 
-export function disconnect(db: DB): void {
-  db.prepare("DELETE FROM google_tokens WHERE id = 1").run();
+export async function disconnect(db: DB): Promise<void> {
+  await db.prepare("DELETE FROM google_tokens WHERE id = 1").run();
 }
 
 export function tokenProvider(db: DB, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): TokenProvider {
   let cached: { token: string; expiresAt: number } | null = null;
   return async () => {
     if (cached && cached.expiresAt > Date.now() + 30_000) return cached.token;
-    const row = db.prepare("SELECT refresh_token_enc FROM google_tokens WHERE id = 1").get() as { refresh_token_enc: string } | undefined;
+    const row = (await db.prepare("SELECT refresh_token_enc FROM google_tokens WHERE id = 1").get()) as { refresh_token_enc: string } | undefined;
     if (!row) throw new IntegrationError("Google is not connected.");
     const refresh = decryptSecret(row.refresh_token_enc, env.NOOK_SECRET!);
     const t = await tokenRequest(
@@ -89,16 +89,16 @@ export function tokenProvider(db: DB, env: NodeJS.ProcessEnv = process.env, fetc
 }
 
 /** The sheet the app talks to: the local sandbox unless the owner has explicitly switched to Google. */
-export function getSheetsClient(db: DB): SheetsClient {
-  const s = getSettings(db);
+export async function getSheetsClient(db: DB): Promise<SheetsClient> {
+  const s = await getSettings(db);
   if (s.sheetTarget === "google") {
     if (!googleConfigured()) throw new IntegrationError("Google is not configured, so the real sheet cannot be used.");
-    if (!isConnected(db)) throw new IntegrationError("Connect your Google account in Settings first.");
+    if (!(await isConnected(db))) throw new IntegrationError("Connect your Google account in Settings first.");
     if (!s.sheetId) throw new IntegrationError("Add the Google Sheet ID in Settings first.");
     return new GoogleSheets(s.sheetId, tokenProvider(db));
   }
-  return new SandboxSheets(db, () => {
-    const rows = db.prepare("SELECT DISTINCT sheet_tab FROM projects WHERE sheet_tab IS NOT NULL ORDER BY sheet_tab").all() as { sheet_tab: string }[];
+  return new SandboxSheets(db, async () => {
+    const rows = (await db.prepare("SELECT DISTINCT sheet_tab FROM projects WHERE sheet_tab IS NOT NULL ORDER BY sheet_tab").all()) as { sheet_tab: string }[];
     return rows.map((r) => r.sheet_tab);
   });
 }
@@ -106,8 +106,8 @@ export function getSheetsClient(db: DB): SheetsClient {
 /* ------------------------------- calendar ------------------------------- */
 
 export async function createCalendarEvent(db: DB, block: RecurringBlock, fromDate: string, fetchImpl: typeof fetch = fetch): Promise<string> {
-  if (!googleConfigured() || !isConnected(db)) throw new IntegrationError("Connect Google first.");
-  const tz = getSettings(db).timezone;
+  if (!googleConfigured() || !(await isConnected(db))) throw new IntegrationError("Connect Google first.");
+  const tz = (await getSettings(db)).timezone;
   const start = firstOnOrAfter(fromDate, block.weekdays);
   const res = await fetchImpl("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
     method: "POST",

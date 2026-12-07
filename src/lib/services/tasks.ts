@@ -59,18 +59,18 @@ export const taskSchema = z.object({
   estimateMin: z.number().int().positive().max(24 * 60).nullable().default(null),
 });
 
-export function createTask(db: DB, input: unknown): Task {
+export async function createTask(db: DB, input: unknown): Promise<Task> {
   const t = taskSchema.parse(input);
-  const info = db
+  const info = await db
     .prepare(
       "INSERT INTO tasks (workspace_id, project_id, title, notes, priority, due_date, estimate_min, created_at) VALUES (?,?,?,?,?,?,?,?)",
     )
     .run(t.workspaceId, t.projectId, t.title, t.notes, t.priority, t.dueDate, t.estimateMin, nowIso());
-  return getTask(db, Number(info.lastInsertRowid))!;
+  return (await getTask(db, Number(info.lastInsertRowid)))!;
 }
 
-export function getTask(db: DB, id: number): Task | null {
-  const r = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id) as Row | undefined;
+export async function getTask(db: DB, id: number): Promise<Task | null> {
+  const r = (await db.prepare("SELECT * FROM tasks WHERE id = ?").get(id)) as Row | undefined;
   return r ? toTask(r) : null;
 }
 
@@ -81,7 +81,7 @@ export interface TaskFilter {
   dueOnOrBefore?: string;
 }
 
-export function listTasks(db: DB, f: TaskFilter = {}): Task[] {
+export async function listTasks(db: DB, f: TaskFilter = {}): Promise<Task[]> {
   const where: string[] = [];
   const args: unknown[] = [];
   if (f.workspaceId !== undefined) {
@@ -100,20 +100,20 @@ export function listTasks(db: DB, f: TaskFilter = {}): Task[] {
   }
   const sql = `SELECT * FROM tasks ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY (status = 'done'), due_date IS NULL, due_date, priority, id`;
-  return (db.prepare(sql).all(...args) as Row[]).map(toTask);
+  return ((await db.prepare(sql).all(...args)) as Row[]).map(toTask);
 }
 
-export function setTaskStatus(db: DB, id: number, status: TaskStatus): Task {
+export async function setTaskStatus(db: DB, id: number, status: TaskStatus): Promise<Task> {
   if (!["todo", "doing", "done"].includes(status)) throw new Error("Bad status");
   const completed = status === "done" ? nowIso() : null;
-  const info = db.prepare("UPDATE tasks SET status = ?, completed_at = ? WHERE id = ?").run(status, completed, id);
+  const info = await db.prepare("UPDATE tasks SET status = ?, completed_at = ? WHERE id = ?").run(status, completed, id);
   if (info.changes === 0) throw new Error("Task not found");
-  return getTask(db, id)!;
+  return (await getTask(db, id))!;
 }
 
 export const taskPatchSchema = taskSchema.omit({ workspaceId: true }).partial();
 
-export function updateTask(db: DB, id: number, patch: unknown): Task {
+export async function updateTask(db: DB, id: number, patch: unknown): Promise<Task> {
   const p = taskPatchSchema.parse(patch);
   const map: Record<string, string> = {
     projectId: "project_id",
@@ -130,12 +130,12 @@ export function updateTask(db: DB, id: number, patch: unknown): Task {
     cols.push(`${map[k]!} = ?`);
     args.push(v);
   }
-  if (cols.length) db.prepare(`UPDATE tasks SET ${cols.join(", ")} WHERE id = ?`).run(...args, id);
-  const t = getTask(db, id);
+  if (cols.length) await db.prepare(`UPDATE tasks SET ${cols.join(", ")} WHERE id = ?`).run(...args, id);
+  const t = await getTask(db, id);
   if (!t) throw new Error("Task not found");
   return t;
 }
 
-export function deleteTask(db: DB, id: number): void {
-  db.prepare("DELETE FROM tasks WHERE id = ?").run(id);
+export async function deleteTask(db: DB, id: number): Promise<void> {
+  await db.prepare("DELETE FROM tasks WHERE id = ?").run(id);
 }

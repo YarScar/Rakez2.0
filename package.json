@@ -21,22 +21,23 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.2",
     "@fontsource-variable/caveat": "^5.3.0",
     "@fontsource-variable/fraunces": "^5.3.0",
     "@fontsource-variable/fredoka": "^5.3.0",
     "@fontsource-variable/nunito": "^5.3.0",
     "@mediapipe/hands": "^0.4.1675469240",
-    "better-sqlite3": "^13.2.0",
     "next": "^16.5.0",
     "pdf-lib": "^1.17.1",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",

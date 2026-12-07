@@ -111,20 +111,20 @@ export const manualEntrySchema = z.object({
     .max(24 * 3600, "That is more than 24 hours"),
 });
 
-function assertProjectBelongs(db: DB, workspaceId: number, projectId: number | null): void {
+async function assertProjectBelongs(db: DB, workspaceId: number, projectId: number | null): Promise<void> {
   if (projectId === null) return;
-  const r = db.prepare("SELECT workspace_id FROM projects WHERE id = ?").get(projectId) as { workspace_id: number } | undefined;
+  const r = (await db.prepare("SELECT workspace_id FROM projects WHERE id = ?").get(projectId)) as { workspace_id: number } | undefined;
   if (!r) throw new Error("Project not found");
   if (r.workspace_id !== workspaceId) throw new Error("That project belongs to a different workspace");
 }
 
-export function getEntry(db: DB, id: number): TimeEntry | null {
-  const r = db.prepare("SELECT * FROM time_entries WHERE id = ?").get(id) as Row | undefined;
+export async function getEntry(db: DB, id: number): Promise<TimeEntry | null> {
+  const r = (await db.prepare("SELECT * FROM time_entries WHERE id = ?").get(id)) as Row | undefined;
   return r ? toEntry(r) : null;
 }
 
-export function getRunning(db: DB): TimeEntry | null {
-  const r = db.prepare("SELECT * FROM time_entries WHERE is_running = 1").get() as Row | undefined;
+export async function getRunning(db: DB): Promise<TimeEntry | null> {
+  const r = (await db.prepare("SELECT * FROM time_entries WHERE is_running = 1").get()) as Row | undefined;
   return r ? toEntry(r) : null;
 }
 
@@ -133,63 +133,63 @@ export function elapsedSeconds(entry: TimeEntry, now: Date = new Date()): number
   return Math.max(0, Math.floor((now.getTime() - new Date(entry.startedAt).getTime()) / 1000));
 }
 
-export function startTimer(db: DB, input: unknown, now: Date = new Date()): TimeEntry {
+export async function startTimer(db: DB, input: unknown, now: Date = new Date()): Promise<TimeEntry> {
   const t = startTimerSchema.parse(input);
-  assertProjectBelongs(db, t.workspaceId, t.projectId);
-  const tz = getSettings(db).timezone;
-  return db.transaction(() => {
-    if (getRunning(db)) stopTimer(db, now);
-    const info = db
+  await assertProjectBelongs(db, t.workspaceId, t.projectId);
+  const tz = (await getSettings(db)).timezone;
+  return db.transaction(async () => {
+    if (await getRunning(db)) await stopTimer(db, now);
+    const info = await db
       .prepare(
         `INSERT INTO time_entries (workspace_id, project_id, task_id, activity, tag, notes, work_date, started_at, duration_sec, is_running, rate_cents_override, created_at)
          VALUES (?,?,?,?,?,?,?,?,0,1,?,?)`,
       )
       .run(t.workspaceId, t.projectId, t.taskId, t.activity, t.tag, t.notes, todayIn(tz, now), now.toISOString(), t.rateCentsOverride, nowIso());
-    return getEntry(db, Number(info.lastInsertRowid))!;
+    return (await getEntry(db, Number(info.lastInsertRowid)))!;
   })();
 }
 
-export function stopTimer(db: DB, now: Date = new Date()): TimeEntry | null {
-  const running = getRunning(db);
+export async function stopTimer(db: DB, now: Date = new Date()): Promise<TimeEntry | null> {
+  const running = await getRunning(db);
   if (!running) return null;
   let sec = elapsedSeconds(running, now);
-  const roundMin = getSettings(db).roundMinutes;
+  const roundMin = (await getSettings(db)).roundMinutes;
   if (roundMin > 0) sec = roundToIncrement(sec, roundMin * 60, "nearest");
-  db.prepare("UPDATE time_entries SET is_running = 0, duration_sec = ? WHERE id = ?").run(sec, running.id);
-  return getEntry(db, running.id);
+  await db.prepare("UPDATE time_entries SET is_running = 0, duration_sec = ? WHERE id = ?").run(sec, running.id);
+  return await getEntry(db, running.id);
 }
 
-export function addEntry(db: DB, input: unknown): TimeEntry {
+export async function addEntry(db: DB, input: unknown): Promise<TimeEntry> {
   const e = manualEntrySchema.parse(input);
-  assertProjectBelongs(db, e.workspaceId, e.projectId);
-  const info = db
+  await assertProjectBelongs(db, e.workspaceId, e.projectId);
+  const info = await db
     .prepare(
       `INSERT INTO time_entries (workspace_id, project_id, task_id, activity, tag, notes, work_date, duration_sec, rate_cents_override, created_at)
        VALUES (?,?,?,?,?,?,?,?,?,?)`,
     )
     .run(e.workspaceId, e.projectId, e.taskId, e.activity, e.tag, e.notes, e.workDate, e.durationSec, e.rateCentsOverride, nowIso());
-  return getEntry(db, Number(info.lastInsertRowid))!;
+  return (await getEntry(db, Number(info.lastInsertRowid)))!;
 }
 
 export class LockedEntryError extends Error {}
 
-function assertEditable(db: DB, e: TimeEntry): void {
+async function assertEditable(db: DB, e: TimeEntry): Promise<void> {
   if (e.isRunning) throw new LockedEntryError("Stop the timer before editing this entry.");
   if (e.sheetPushedAt) throw new LockedEntryError("This entry was already sent to the sheet, so it is locked.");
   if (e.invoiceId !== null) {
-    const inv = db.prepare("SELECT status FROM invoices WHERE id = ?").get(e.invoiceId) as { status: string } | undefined;
+    const inv = (await db.prepare("SELECT status FROM invoices WHERE id = ?").get(e.invoiceId)) as { status: string } | undefined;
     if (inv && inv.status !== "draft") throw new LockedEntryError("This entry is on a sent invoice, so it is locked.");
   }
 }
 
 export const entryPatchSchema = manualEntrySchema.omit({ workspaceId: true }).partial();
 
-export function updateEntry(db: DB, id: number, patch: unknown): TimeEntry {
-  const e = getEntry(db, id);
+export async function updateEntry(db: DB, id: number, patch: unknown): Promise<TimeEntry> {
+  const e = await getEntry(db, id);
   if (!e) throw new Error("Entry not found");
-  assertEditable(db, e);
+  await assertEditable(db, e);
   const p = entryPatchSchema.parse(patch);
-  if (p.projectId !== undefined) assertProjectBelongs(db, e.workspaceId, p.projectId);
+  if (p.projectId !== undefined) await assertProjectBelongs(db, e.workspaceId, p.projectId);
   const map: Record<string, string> = {
     projectId: "project_id",
     taskId: "task_id",
@@ -207,15 +207,15 @@ export function updateEntry(db: DB, id: number, patch: unknown): TimeEntry {
     cols.push(`${map[k]!} = ?`);
     args.push(v);
   }
-  if (cols.length) db.prepare(`UPDATE time_entries SET ${cols.join(", ")} WHERE id = ?`).run(...args, id);
-  return getEntry(db, id)!;
+  if (cols.length) await db.prepare(`UPDATE time_entries SET ${cols.join(", ")} WHERE id = ?`).run(...args, id);
+  return (await getEntry(db, id))!;
 }
 
-export function deleteEntry(db: DB, id: number): void {
-  const e = getEntry(db, id);
+export async function deleteEntry(db: DB, id: number): Promise<void> {
+  const e = await getEntry(db, id);
   if (!e) return;
-  assertEditable(db, e);
-  db.prepare("DELETE FROM time_entries WHERE id = ?").run(id);
+  await assertEditable(db, e);
+  await db.prepare("DELETE FROM time_entries WHERE id = ?").run(id);
 }
 
 export interface EntryFilter {
@@ -229,7 +229,7 @@ export interface EntryFilter {
 const SELECT_JOINED = `SELECT t.*, w.name AS workspace_name, p.name AS project_name
   FROM time_entries t JOIN workspaces w ON w.id = t.workspace_id LEFT JOIN projects p ON p.id = t.project_id`;
 
-export function listEntries(db: DB, f: EntryFilter = {}): TimeEntry[] {
+export async function listEntries(db: DB, f: EntryFilter = {}): Promise<TimeEntry[]> {
   const where: string[] = ["t.is_running = 0"];
   const args: unknown[] = [];
   if (f.from) {
@@ -249,7 +249,7 @@ export function listEntries(db: DB, f: EntryFilter = {}): TimeEntry[] {
     args.push(f.projectId);
   }
   const sql = `${SELECT_JOINED} WHERE ${where.join(" AND ")} ORDER BY t.work_date DESC, t.id DESC LIMIT ?`;
-  return (db.prepare(sql).all(...args, f.limit ?? 500) as Row[]).map(toEntry);
+  return ((await db.prepare(sql).all(...args, f.limit ?? 500)) as Row[]).map(toEntry);
 }
 
 export interface HoursRow {
@@ -258,8 +258,8 @@ export interface HoursRow {
   seconds: number;
 }
 
-export function secondsByWorkspace(db: DB, from: string, to: string): HoursRow[] {
-  const rows = db
+export async function secondsByWorkspace(db: DB, from: string, to: string): Promise<HoursRow[]> {
+  const rows = await db
     .prepare(
       `SELECT w.id AS key, w.name AS label, COALESCE(SUM(t.duration_sec), 0) AS seconds
        FROM workspaces w LEFT JOIN time_entries t ON t.workspace_id = w.id AND t.is_running = 0 AND t.work_date BETWEEN ? AND ?
@@ -269,35 +269,35 @@ export function secondsByWorkspace(db: DB, from: string, to: string): HoursRow[]
   return rows;
 }
 
-export function secondsByProject(db: DB, from: string, to: string, workspaceId?: number): HoursRow[] {
+export async function secondsByProject(db: DB, from: string, to: string, workspaceId?: number): Promise<HoursRow[]> {
   const sql = `SELECT COALESCE(p.id, 0) AS key, COALESCE(p.name, '(no project)') AS label, SUM(t.duration_sec) AS seconds
     FROM time_entries t LEFT JOIN projects p ON p.id = t.project_id
     WHERE t.is_running = 0 AND t.work_date BETWEEN ? AND ? ${workspaceId !== undefined ? "AND t.workspace_id = ?" : ""}
     GROUP BY p.id ORDER BY seconds DESC`;
   const args = workspaceId !== undefined ? [from, to, workspaceId] : [from, to];
-  return db.prepare(sql).all(...args) as HoursRow[];
+  return (await db.prepare(sql).all(...args)) as HoursRow[];
 }
 
-export function secondsByActivity(db: DB, from: string, to: string, workspaceId?: number): HoursRow[] {
+export async function secondsByActivity(db: DB, from: string, to: string, workspaceId?: number): Promise<HoursRow[]> {
   const sql = `SELECT t.activity AS key, t.activity AS label, SUM(t.duration_sec) AS seconds
     FROM time_entries t WHERE t.is_running = 0 AND t.work_date BETWEEN ? AND ? ${workspaceId !== undefined ? "AND t.workspace_id = ?" : ""}
     GROUP BY t.activity ORDER BY seconds DESC`;
   const args = workspaceId !== undefined ? [from, to, workspaceId] : [from, to];
-  return db.prepare(sql).all(...args) as HoursRow[];
+  return (await db.prepare(sql).all(...args)) as HoursRow[];
 }
 
-export function secondsByDay(db: DB, from: string, to: string): { day: string; seconds: number }[] {
-  return db
+export async function secondsByDay(db: DB, from: string, to: string): Promise<{ day: string; seconds: number }[]> {
+  return (await db
     .prepare(
       `SELECT work_date AS day, SUM(duration_sec) AS seconds FROM time_entries
        WHERE is_running = 0 AND work_date BETWEEN ? AND ? GROUP BY work_date ORDER BY work_date`,
     )
-    .all(from, to) as { day: string; seconds: number }[];
+    .all(from, to)) as { day: string; seconds: number }[];
 }
 
 /** Copy/paste block for job #2's sheet: tab-separated Date, Hours, Category, Notes. */
-export function copyPasteBlock(db: DB, workspaceId: number, from: string, to: string): string {
-  const rows = listEntries(db, { from, to, workspaceId }).slice().reverse();
+export async function copyPasteBlock(db: DB, workspaceId: number, from: string, to: string): Promise<string> {
+  const rows = (await listEntries(db, { from, to, workspaceId })).slice().reverse();
   return rows
     .map((e) => {
       const h = Math.floor(e.durationSec / 3600);

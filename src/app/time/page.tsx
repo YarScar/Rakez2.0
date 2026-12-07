@@ -16,8 +16,8 @@ export const metadata = { title: "Time" };
 
 export default async function TimePage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const db = getDb();
-  const today = todayFor(db);
+  const db = await getDb();
+  const today = await todayFor(db);
   const range = one(sp.range) === "month" ? "month" : "week";
   const anchorRaw = one(sp.d);
   const anchor = anchorRaw && isIsoDate(anchorRaw) ? anchorRaw : today;
@@ -28,17 +28,17 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
   const title = range === "week" ? `${formatShortDate(from)} – ${formatShortDate(to)}` : monthLabel(monthOf(anchor));
   const q = (d: string) => `/time?range=${range}&d=${d}`;
 
-  const workspaces = listWorkspaces(db);
-  const projects = listProjects(db);
+  const workspaces = await listWorkspaces(db);
+  const projects = await listProjects(db);
   const wsById = new Map(workspaces.map((w) => [w.id, w]));
-  const entries = listEntries(db, { from, to });
+  const entries = await listEntries(db, { from, to });
   const totalSec = entries.reduce((s, e) => s + e.durationSec, 0);
-  const byWs = secondsByWorkspace(db, from, to).filter((r) => r.seconds > 0);
-  const byProject = secondsByProject(db, from, to);
-  const byActivity = secondsByActivity(db, from, to);
+  const byWs = (await secondsByWorkspace(db, from, to)).filter((r) => r.seconds > 0);
+  const byProject = await secondsByProject(db, from, to);
+  const byActivity = await secondsByActivity(db, from, to);
   const job2 = workspaces.find((w) => w.kind === "job2");
-  const block = job2 ? copyPasteBlock(db, job2.id, from, to) : "";
-  const settings = getSettings(db);
+  const block = job2 ? await copyPasteBlock(db, job2.id, from, to) : "";
+  const settings = await getSettings(db);
 
   const grouped = new Map<string, typeof entries>();
   for (const e of entries) grouped.set(e.workDate, [...(grouped.get(e.workDate) ?? []), e]);

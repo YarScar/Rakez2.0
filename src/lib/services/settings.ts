@@ -36,13 +36,13 @@ const KEYS = {
   roundMinutes: "round_minutes",
 } as const satisfies Record<keyof AppSettings, string>;
 
-function raw(db: DB): Map<string, string> {
-  const rows = db.prepare("SELECT key, value FROM settings").all() as { key: string; value: string }[];
+async function raw(db: DB): Promise<Map<string, string>> {
+  const rows = (await db.prepare("SELECT key, value FROM settings").all()) as { key: string; value: string }[];
   return new Map(rows.map((r) => [r.key, r.value]));
 }
 
-export function getSettings(db: DB): AppSettings {
-  const m = raw(db);
+export async function getSettings(db: DB): Promise<AppSettings> {
+  const m = await raw(db);
   const str = (k: keyof AppSettings, fallback = "") => m.get(KEYS[k]) ?? fallback;
   const num = (k: keyof AppSettings, fallback: number) => {
     const n = Number(m.get(KEYS[k]));
@@ -101,24 +101,24 @@ export const settingsSchema = z
 
 export type SettingsPatch = z.infer<typeof settingsSchema>;
 
-export function updateSettings(db: DB, patch: unknown): AppSettings {
+export async function updateSettings(db: DB, patch: unknown): Promise<AppSettings> {
   const parsed = settingsSchema.parse(patch);
   const up = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
-  db.transaction(() => {
+  await db.transaction(async () => {
     for (const [k, v] of Object.entries(parsed)) {
       if (v === undefined) continue;
-      up.run(KEYS[k as keyof AppSettings], String(v));
+      await up.run(KEYS[k as keyof AppSettings], String(v));
     }
   })();
-  const s = getSettings(db);
+  const s = await getSettings(db);
   if (s.savingsPlan < s.savingsMin || s.savingsPlan > s.savingsMax) {
     // keep the planning point inside the range
     const mid = Math.round(((s.savingsMin + s.savingsMax) / 2) * 100) / 100;
-    up.run(KEYS.savingsPlan, String(mid));
+    await up.run(KEYS.savingsPlan, String(mid));
   }
-  return getSettings(db);
+  return await getSettings(db);
 }
 
-export function today(db: DB, now: Date = new Date()): string {
-  return todayIn(getSettings(db).timezone, now);
+export async function today(db: DB, now: Date = new Date()): Promise<string> {
+  return todayIn((await getSettings(db)).timezone, now);
 }

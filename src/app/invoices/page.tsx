@@ -17,11 +17,11 @@ export const metadata = { title: "Invoices" };
 
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const db = getDb();
-  const settings = getSettings(db);
-  const today = todayFor(db);
-  const inc = listWorkspaces(db).find((w) => w.kind === "inc");
-  const invoices = listInvoices(db);
+  const db = await getDb();
+  const settings = await getSettings(db);
+  const today = await todayFor(db);
+  const inc = (await listWorkspaces(db)).find((w) => w.kind === "inc");
+  const invoices = await listInvoices(db);
   const lastMonth = monthOf(addDays(`${monthOf(today)}-01`, -1));
   const months = Array.from({ length: 6 }, (_, i) => {
     let m = monthOf(today);

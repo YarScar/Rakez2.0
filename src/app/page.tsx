@@ -33,49 +33,49 @@ function greeting(hour: number): string {
 
 export default async function TodayPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const db = getDb();
-  const settings = getSettings(db);
+  const db = await getDb();
+  const settings = await getSettings(db);
   const now = new Date();
-  const today = todayFor(db, now);
+  const today = await todayFor(db, now);
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: settings.timezone }).format(now)) % 24;
 
-  const workspaces = listWorkspaces(db);
-  const projects = listProjects(db);
-  const running = getRunning(db);
+  const workspaces = await listWorkspaces(db);
+  const projects = await listProjects(db);
+  const running = await getRunning(db);
   const weekStart = startOfWeek(today);
   const weekEnd = endOfWeek(today);
-  const days = secondsByDay(db, weekStart, weekEnd);
+  const days = await secondsByDay(db, weekStart, weekEnd);
   const byDay = new Map(days.map((d) => [d.day, d.seconds]));
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const maxDay = Math.max(3600, ...weekDays.map((d) => byDay.get(d) ?? 0));
   const todaySec = byDay.get(today) ?? 0;
-  const byWs = secondsByWorkspace(db, weekStart, weekEnd).filter((w) => w.seconds > 0);
+  const byWs = (await secondsByWorkspace(db, weekStart, weekEnd)).filter((w) => w.seconds > 0);
   const wsById = new Map(workspaces.map((w) => [w.id, w]));
 
-  const tasks = listTasks(db, { dueOnOrBefore: today });
-  const doing = listTasks(db, { status: "doing" });
+  const tasks = await listTasks(db, { dueOnOrBefore: today });
+  const doing = await listTasks(db, { status: "doing" });
   const todayTasks = [...new Map([...doing, ...tasks].map((t) => [t.id, t])).values()].slice(0, 8);
 
-  const hunt = weeklyStats(db, today);
-  const due = followUpsDue(db, today);
-  const interviews = listInterviews(db, { from: today }).slice(0, 3);
-  const blocks = upcoming(db, today, today);
-  const money = monthSummary(db, monthOf(today), today);
-  const paws = playStats(db, now);
+  const hunt = await weeklyStats(db, today);
+  const due = await followUpsDue(db, today);
+  const interviews = (await listInterviews(db, { from: today })).slice(0, 3);
+  const blocks = await upcoming(db, today, today);
+  const money = await monthSummary(db, monthOf(today), today);
+  const paws = await playStats(db, now);
 
-  function byMonthHasHours(month: string, workspaceId: number): boolean {
-    const r = db.prepare("SELECT COUNT(*) AS n FROM time_entries WHERE workspace_id = ? AND work_date LIKE ? AND is_running = 0 AND duration_sec > 0").get(workspaceId, `${month}-%`) as { n: number };
+  async function byMonthHasHours(month: string, workspaceId: number): Promise<boolean> {
+    const r = (await db.prepare("SELECT COUNT(*) AS n FROM time_entries WHERE workspace_id = ? AND work_date LIKE ? AND is_running = 0 AND duration_sec > 0").get(workspaceId, `${month}-%`)) as { n: number };
     return r.n > 0;
   }
 
-  const pending = listPending(db);
-  const unmapped = countUnmapped(db);
+  const pending = await listPending(db);
+  const unmapped = await countUnmapped(db);
   const prevMonth = monthOf(addDays(`${monthOf(today)}-01`, -1));
   const incWs = workspaces.find((w) => w.kind === "inc");
   const needsInvoice =
     incWs !== undefined &&
-    !listInvoices(db).some((i) => i.month === prevMonth && i.workspaceId === incWs.id) &&
-    byMonthHasHours(prevMonth, incWs.id);
+    !(await listInvoices(db)).some((i) => i.month === prevMonth && i.workspaceId === incWs.id) &&
+    (await byMonthHasHours(prevMonth, incWs.id));
 
   const mood: Mood = running ? "focus" : todaySec > 0 ? "happy" : hour >= 15 ? "sleepy" : "happy";
   const runningWs = running ? wsById.get(running.workspaceId) : undefined;

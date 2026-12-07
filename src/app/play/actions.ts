@@ -10,7 +10,7 @@ export type FinishResponse = { ok: true; result: SessionResult } | { ok: false; 
 /** Called by the games when a run ends. Saves it and (if points were earned) draws a cat. */
 export async function finishPlayAction(input: SessionInput): Promise<FinishResponse> {
   try {
-    const result = finishSession(getDb(), input);
+    const result = await finishSession(await getDb(), input);
     revalidatePath("/play");
     revalidatePath("/");
     return { ok: true, result };

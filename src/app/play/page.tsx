@@ -12,10 +12,10 @@ export const metadata = { title: "Paw breaks" };
 const TONES = { candles: "pink", notes: "sky", calm: "mint", cake: "butter", bubbles: "sky", treats: "lav", paint: "pink", mice: "mint", laser: "pink", pet: "butter", tower: "sky", globe: "lav", copycat: "mint" } as const;
 const SCENES = { candles: "Pinch & carry", notes: "Slide & listen", calm: "Open & breathe", cake: "Pinch & spin", bubbles: "Poke & pop", treats: "Slide & catch", paint: "Pinch & paint", mice: "Poke & boop", laser: "Follow the dot", pet: "Wave & pet", tower: "Pinch & stack", globe: "Wave & shake", copycat: "Watch & repeat" } as const;
 
-export default function PlayPage() {
-  const db = getDb();
-  const stats = playStats(db);
-  const recent = recentSessions(db, 6);
+export default async function PlayPage() {
+  const db = await getDb();
+  const stats = await playStats(db);
+  const recent = await recentSessions(db, 6);
 
   return (
     <>

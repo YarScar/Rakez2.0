@@ -36,8 +36,8 @@ function back(fd: FormData, fallback: string): string {
 /* ------------------------------- tasks ------------------------------- */
 
 export async function addTaskAction(fd: FormData) {
-  return act(back(fd, "/tasks"), () =>
-    createTask(getDb(), {
+  return act(back(fd, "/tasks"), async () =>
+    createTask(await getDb(), {
       workspaceId: int(fd, "workspaceId"),
       projectId: optInt(fd, "projectId"),
       title: str(fd, "title"),
@@ -50,18 +50,18 @@ export async function addTaskAction(fd: FormData) {
 
 export async function setTaskStatusAction(fd: FormData) {
   const status = str(fd, "status") as TaskStatus;
-  return act(back(fd, "/tasks"), () => setTaskStatus(getDb(), int(fd, "id"), status), status === "done" ? "Done! Nice work 🎉" : "Moved");
+  return act(back(fd, "/tasks"), async () => setTaskStatus(await getDb(), int(fd, "id"), status), status === "done" ? "Done! Nice work 🎉" : "Moved");
 }
 
 export async function deleteTaskAction(fd: FormData) {
-  return act(back(fd, "/tasks"), () => deleteTask(getDb(), int(fd, "id")), "Task removed");
+  return act(back(fd, "/tasks"), async () => deleteTask(await getDb(), int(fd, "id")), "Task removed");
 }
 
 /* -------------------------------- time -------------------------------- */
 
 export async function startTimerAction(fd: FormData) {
-  return act(back(fd, "/"), () =>
-    startTimer(getDb(), {
+  return act(back(fd, "/"), async () =>
+    startTimer(await getDb(), {
       workspaceId: int(fd, "workspaceId"),
       projectId: optInt(fd, "projectId"),
       activity: str(fd, "activity"),
@@ -71,12 +71,12 @@ export async function startTimerAction(fd: FormData) {
 }
 
 export async function stopTimerAction(fd: FormData) {
-  return act(back(fd, "/"), () => stopTimer(getDb()), "Timer stopped, nice session ✨");
+  return act(back(fd, "/"), async () => stopTimer(await getDb()), "Timer stopped, nice session ✨");
 }
 
 export async function addEntryAction(fd: FormData) {
-  return act(back(fd, "/time"), () =>
-    addEntry(getDb(), {
+  return act(back(fd, "/time"), async () =>
+    addEntry(await getDb(), {
       workspaceId: int(fd, "workspaceId"),
       projectId: optInt(fd, "projectId"),
       activity: str(fd, "activity"),
@@ -89,8 +89,8 @@ export async function addEntryAction(fd: FormData) {
 }
 
 export async function updateEntryAction(fd: FormData) {
-  return act(back(fd, "/time"), () =>
-    updateEntry(getDb(), int(fd, "id"), {
+  return act(back(fd, "/time"), async () =>
+    updateEntry(await getDb(), int(fd, "id"), {
       activity: str(fd, "activity"),
       tag: optStr(fd, "tag"),
       notes: str(fd, "notes"),
@@ -101,14 +101,14 @@ export async function updateEntryAction(fd: FormData) {
 }
 
 export async function deleteEntryAction(fd: FormData) {
-  return act(back(fd, "/time"), () => deleteEntry(getDb(), int(fd, "id")), "Entry removed");
+  return act(back(fd, "/time"), async () => deleteEntry(await getDb(), int(fd, "id")), "Entry removed");
 }
 
 /* ------------------------------ projects ------------------------------ */
 
 export async function createProjectAction(fd: FormData) {
-  return act("/projects", () =>
-    createProject(getDb(), {
+  return act("/projects", async () =>
+    createProject(await getDb(), {
       workspaceId: int(fd, "workspaceId"),
       name: str(fd, "name"),
       invoiceLabel: str(fd, "invoiceLabel") || undefined,
@@ -123,8 +123,8 @@ export async function createProjectAction(fd: FormData) {
 }
 
 export async function updateProjectAction(fd: FormData) {
-  return act("/projects", () =>
-    updateProject(getDb(), int(fd, "id"), {
+  return act("/projects", async () =>
+    updateProject(await getDb(), int(fd, "id"), {
       invoiceLabel: str(fd, "invoiceLabel"),
       rateCents: optMoney(fd, "rate"),
       sheetTab: optStr(fd, "sheetTab"),
@@ -142,7 +142,8 @@ export async function confirmPushAction(fd: FormData) {
   const target = back(fd, "/sync");
   return act(target, async () => {
     if (ids.length === 0) throw new UserError("Tick at least one day to send.");
-    const result = await confirmPush(getDb(), getSheetsClient(getDb()), ids);
+    const db = await getDb();
+    const result = await confirmPush(db, await getSheetsClient(db), ids);
     if (result.written === 0 && result.skippedDuplicates === 0) throw new UserError("Nothing new to send.");
     return result;
   }, "Sent to the sheet 📮");
@@ -151,28 +152,28 @@ export async function confirmPushAction(fd: FormData) {
 /* ------------------------------ invoices ------------------------------ */
 
 export async function createInvoiceAction(fd: FormData) {
-  return act("/invoices", () =>
-    createOrRefreshInvoice(getDb(), { workspaceId: int(fd, "workspaceId"), month: str(fd, "month"), billTo: str(fd, "billTo") || undefined }),
+  return act("/invoices", async () =>
+    createOrRefreshInvoice(await getDb(), { workspaceId: int(fd, "workspaceId"), month: str(fd, "month"), billTo: str(fd, "billTo") || undefined }),
   "Invoice is ready 🧾");
 }
 
 export async function markInvoiceSentAction(fd: FormData) {
-  return act("/invoices", () => markInvoiceSent(getDb(), int(fd, "id")), "Marked as sent");
+  return act("/invoices", async () => markInvoiceSent(await getDb(), int(fd, "id")), "Marked as sent");
 }
 
 export async function markInvoicePaidAction(fd: FormData) {
-  return act("/invoices", () => markInvoicePaid(getDb(), int(fd, "id"), optDate(fd, "paidOn") ?? today(getDb())), "Paid! Income recorded 💸");
+  return act("/invoices", async () => markInvoicePaid(await getDb(), int(fd, "id"), optDate(fd, "paidOn") ?? await today(await getDb())), "Paid! Income recorded 💸");
 }
 
 export async function deleteInvoiceAction(fd: FormData) {
-  return act("/invoices", () => deleteDraftInvoice(getDb(), int(fd, "id")), "Draft deleted");
+  return act("/invoices", async () => deleteDraftInvoice(await getDb(), int(fd, "id")), "Draft deleted");
 }
 
 /* ------------------------------ money ------------------------------ */
 
 export async function addIncomeAction(fd: FormData) {
-  return act(back(fd, "/money"), () =>
-    addIncome(getDb(), {
+  return act(back(fd, "/money"), async () =>
+    addIncome(await getDb(), {
       workspaceId: int(fd, "workspaceId"),
       receivedOn: date(fd, "receivedOn"),
       kind: str(fd, "kind") === "w2" ? "w2" : "1099",
@@ -184,13 +185,13 @@ export async function addIncomeAction(fd: FormData) {
 }
 
 export async function deleteIncomeAction(fd: FormData) {
-  return act(back(fd, "/money"), () => deleteIncome(getDb(), int(fd, "id")), "Removed");
+  return act(back(fd, "/money"), async () => deleteIncome(await getDb(), int(fd, "id")), "Removed");
 }
 
 export async function addTransactionAction(fd: FormData) {
   const kind = str(fd, "kind");
-  return act(back(fd, "/spending"), () =>
-    addTransaction(getDb(), {
+  return act(back(fd, "/spending"), async () =>
+    addTransaction(await getDb(), {
       occurredOn: date(fd, "occurredOn"),
       amountCents: money(fd, "amount"),
       merchant: str(fd, "merchant"),
@@ -202,7 +203,7 @@ export async function addTransactionAction(fd: FormData) {
 }
 
 export async function deleteTransactionAction(fd: FormData) {
-  return act(back(fd, "/spending"), () => deleteTransaction(getDb(), int(fd, "id")), "Removed");
+  return act(back(fd, "/spending"), async () => deleteTransaction(await getDb(), int(fd, "id")), "Removed");
 }
 
 /* ------------------------------ job hunt ------------------------------ */
@@ -219,22 +220,23 @@ const appFields = (fd: FormData) => ({
 
 export async function createApplicationAction(fd: FormData) {
   const stage = str(fd, "stage") || "saved";
-  if (!isStage(stage)) return act("/hunt", () => { throw new UserError("Unknown stage"); }, "");
-  return act("/hunt", () => createApplication(getDb(), { ...appFields(fd), stage, resumeId: optInt(fd, "resumeId") }, today(getDb())), "Added to your pipeline 🎯");
+  if (!isStage(stage)) return act("/hunt", async () => { throw new UserError("Unknown stage"); }, "");
+  return act("/hunt", async () => createApplication(await getDb(), { ...appFields(fd), stage, resumeId: optInt(fd, "resumeId") }, await today(await getDb())), "Added to your pipeline 🎯");
 }
 
 export async function moveStageAction(fd: FormData) {
   const stage = str(fd, "stage");
-  return act(back(fd, "/hunt"), () => {
+  return act(back(fd, "/hunt"), async () => {
     if (!isStage(stage)) throw new UserError("Unknown stage");
-    moveStage(getDb(), int(fd, "id"), stage, today(getDb()));
+    const db = await getDb();
+    await moveStage(db, int(fd, "id"), stage, await today(db));
   }, "Moved along ➜");
 }
 
 export async function updateApplicationAction(fd: FormData) {
   const id = int(fd, "id");
-  return act(`/hunt/${id}`, () =>
-    updateApplication(getDb(), id, {
+  return act(`/hunt/${id}`, async () =>
+    updateApplication(await getDb(), id, {
       ...appFields(fd),
       appliedOn: optDate(fd, "appliedOn"),
       followUpOn: optDate(fd, "followUpOn"),
@@ -246,42 +248,42 @@ export async function updateApplicationAction(fd: FormData) {
 }
 
 export async function deleteApplicationAction(fd: FormData) {
-  return act("/hunt", () => deleteApplication(getDb(), int(fd, "id")), "Removed");
+  return act("/hunt", async () => deleteApplication(await getDb(), int(fd, "id")), "Removed");
 }
 
 export async function followedUpAction(fd: FormData) {
-  return act(back(fd, "/hunt"), () => markFollowedUp(getDb(), int(fd, "id"), today(getDb())), "Follow-up logged 📨");
+  return act(back(fd, "/hunt"), async () => markFollowedUp(await getDb(), int(fd, "id"), await today(await getDb())), "Follow-up logged 📨");
 }
 
 export async function snoozeAction(fd: FormData) {
-  return act(back(fd, "/hunt"), () => snoozeFollowUp(getDb(), int(fd, "id"), date(fd, "until")), "Snoozed 😴");
+  return act(back(fd, "/hunt"), async () => snoozeFollowUp(await getDb(), int(fd, "id"), date(fd, "until")), "Snoozed 😴");
 }
 
 export async function addInterviewAction(fd: FormData) {
   const appId = int(fd, "applicationId");
-  return act(`/hunt/${appId}`, () =>
-    addInterview(getDb(), { applicationId: appId, scheduledOn: date(fd, "scheduledOn"), scheduledTime: optStr(fd, "scheduledTime"), kind: str(fd, "kind") || "Interview", prepNotes: str(fd, "prepNotes") }, today(getDb())),
+  return act(`/hunt/${appId}`, async () =>
+    addInterview(await getDb(), { applicationId: appId, scheduledOn: date(fd, "scheduledOn"), scheduledTime: optStr(fd, "scheduledTime"), kind: str(fd, "kind") || "Interview", prepNotes: str(fd, "prepNotes") }, await today(await getDb())),
   "Interview scheduled 🗓️");
 }
 
 export async function updateInterviewNotesAction(fd: FormData) {
   const appId = int(fd, "applicationId");
-  return act(`/hunt/${appId}`, () => updateInterviewNotes(getDb(), int(fd, "id"), { prepNotes: str(fd, "prepNotes"), debrief: str(fd, "debrief") }), "Notes saved");
+  return act(`/hunt/${appId}`, async () => updateInterviewNotes(await getDb(), int(fd, "id"), { prepNotes: str(fd, "prepNotes"), debrief: str(fd, "debrief") }), "Notes saved");
 }
 
 export async function addContactAction(fd: FormData) {
-  return act(back(fd, "/hunt"), () =>
-    addContact(getDb(), { name: str(fd, "name"), company: str(fd, "company"), role: str(fd, "role"), email: str(fd, "email"), linkedin: str(fd, "linkedin"), notes: str(fd, "notes") }),
+  return act(back(fd, "/hunt"), async () =>
+    addContact(await getDb(), { name: str(fd, "name"), company: str(fd, "company"), role: str(fd, "role"), email: str(fd, "email"), linkedin: str(fd, "linkedin"), notes: str(fd, "notes") }),
   "Contact saved 🤝");
 }
 
 export async function addResumeAction(fd: FormData) {
-  return act(back(fd, "/hunt"), () => addResumeVersion(getDb(), { name: str(fd, "name"), notes: str(fd, "notes") }), "Resume version added 📄");
+  return act(back(fd, "/hunt"), async () => addResumeVersion(await getDb(), { name: str(fd, "name"), notes: str(fd, "notes") }), "Resume version added 📄");
 }
 
 export async function addNetworkingAction(fd: FormData) {
-  return act("/hunt", () =>
-    addNetworkingEvent(getDb(), {
+  return act("/hunt", async () =>
+    addNetworkingEvent(await getDb(), {
       name: str(fd, "name"),
       eventDate: date(fd, "eventDate"),
       location: str(fd, "location"),
@@ -293,44 +295,44 @@ export async function addNetworkingAction(fd: FormData) {
 }
 
 export async function logBlockDoneAction(fd: FormData) {
-  return act(back(fd, "/"), () => logBlockAsDone(getDb(), int(fd, "id"), date(fd, "date")), "Logged! Look at you go 🌟");
+  return act(back(fd, "/"), async () => logBlockAsDone(await getDb(), int(fd, "id"), date(fd, "date")), "Logged! Look at you go 🌟");
 }
 
 export async function addBlockAction(fd: FormData) {
   const days = fd.getAll("weekday").map(Number);
-  return act("/hunt", () =>
-    addBlock(getDb(), { title: str(fd, "title"), weekdays: days, startTime: str(fd, "startTime"), durationMin: Math.round(duration(fd, "duration") / 60), workspaceId: int(fd, "workspaceId"), activity: str(fd, "activity") }),
+  return act("/hunt", async () =>
+    addBlock(await getDb(), { title: str(fd, "title"), weekdays: days, startTime: str(fd, "startTime"), durationMin: Math.round(duration(fd, "duration") / 60), workspaceId: int(fd, "workspaceId"), activity: str(fd, "activity") }),
   "Block added 🗓️");
 }
 
 export async function toggleBlockAction(fd: FormData) {
-  return act("/hunt", () => setBlockActive(getDb(), int(fd, "id"), str(fd, "active") === "1"), "Updated");
+  return act("/hunt", async () => setBlockActive(await getDb(), int(fd, "id"), str(fd, "active") === "1"), "Updated");
 }
 
 export async function deleteBlockAction(fd: FormData) {
   return act("/hunt", async () => {
-    const db = getDb();
-    const b = listBlocks(db).find((x) => x.id === int(fd, "id"));
+    const db = await getDb();
+    const b = (await listBlocks(db)).find((x) => x.id === int(fd, "id"));
     if (b?.calendarEventId) await deleteCalendarEvent(db, b.calendarEventId).catch(() => undefined);
-    deleteBlock(db, int(fd, "id"));
+    await deleteBlock(db, int(fd, "id"));
   }, "Block removed");
 }
 
 export async function syncBlockToGoogleAction(fd: FormData) {
   return act("/hunt", async () => {
-    const db = getDb();
-    const b = listBlocks(db).find((x) => x.id === int(fd, "id"));
+    const db = await getDb();
+    const b = (await listBlocks(db)).find((x) => x.id === int(fd, "id"));
     if (!b) throw new UserError("Block not found");
     if (b.calendarEventId) throw new UserError("Already on your Google Calendar.");
-    setCalendarEventId(db, b.id, await createCalendarEvent(db, b, today(db)));
+    await setCalendarEventId(db, b.id, await createCalendarEvent(db, b, await today(db)));
   }, "Added to Google Calendar 📆");
 }
 
 /* ------------------------------ settings ------------------------------ */
 
 export async function saveSettingsAction(fd: FormData) {
-  return act("/settings", () =>
-    updateSettings(getDb(), {
+  return act("/settings", async () =>
+    updateSettings(await getDb(), {
       personName: str(fd, "personName"),
       timezone: str(fd, "timezone"),
       billTo: str(fd, "billTo"),
@@ -349,12 +351,13 @@ export async function saveSettingsAction(fd: FormData) {
 }
 
 export async function saveWorkspaceAction(fd: FormData) {
-  return act("/settings", () => updateWorkspace(getDb(), int(fd, "id"), { name: str(fd, "name"), defaultRateCents: money(fd, "rate") }), "Workspace saved");
+  return act("/settings", async () => updateWorkspace(await getDb(), int(fd, "id"), { name: str(fd, "name"), defaultRateCents: money(fd, "rate") }), "Workspace saved");
 }
 
 export async function disconnectGoogleAction() {
-  return act("/settings", () => {
-    disconnect(getDb());
-    if (getSettings(getDb()).sheetTarget === "google") updateSettings(getDb(), { sheetTarget: "sandbox" });
+  return act("/settings", async () => {
+    const db = await getDb();
+    await disconnect(db);
+    if ((await getSettings(db)).sheetTarget === "google") await updateSettings(db, { sheetTarget: "sandbox" });
   }, "Google disconnected. Back to the safe sandbox sheet.");
 }

@@ -31,19 +31,19 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default async function HuntPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const db = getDb();
-  const today = todayFor(db);
-  const stats = weeklyStats(db, today);
-  const apps = listApplications(db);
-  const due = followUpsDue(db, today);
-  const counts = stageCounts(db);
-  const interviews = listInterviews(db, { from: today });
-  const events = listNetworkingEvents(db, 5);
-  const blocks = listBlocks(db);
-  const resumes = listResumeVersions(db);
-  const contacts = listContacts(db);
-  const jh = getWorkspaceBySlug(db, "jobhunt")!;
-  const canGoogle = googleConfigured() && isConnected(db);
+  const db = await getDb();
+  const today = await todayFor(db);
+  const stats = await weeklyStats(db, today);
+  const apps = await listApplications(db);
+  const due = await followUpsDue(db, today);
+  const counts = await stageCounts(db);
+  const interviews = await listInterviews(db, { from: today });
+  const events = await listNetworkingEvents(db, 5);
+  const blocks = await listBlocks(db);
+  const resumes = await listResumeVersions(db);
+  const contacts = await listContacts(db);
+  const jh = (await getWorkspaceBySlug(db, "jobhunt"))!;
+  const canGoogle = googleConfigured() && (await isConnected(db));
   const closed = apps.filter((a) => !ACTIVE_STAGES.includes(a.stage));
 
   return (

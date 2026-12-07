@@ -17,8 +17,8 @@ export const metadata = { title: "Money" };
 
 export default async function MoneyPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const db = getDb();
-  const today = todayFor(db);
+  const db = await getDb();
+  const today = await todayFor(db);
   const mq = one(sp.m);
   const month = mq && /^\d{4}-(0[1-9]|1[0-2])$/.test(mq) ? mq : monthOf(today);
   const { start, end } = monthBounds(month);
@@ -26,10 +26,10 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const next = monthOf(addDays(end, 1));
   const year = Number(month.slice(0, 4));
 
-  const m = monthSummary(db, month, today);
-  const y = yearToDate(db, year, today);
-  const income = listIncome(db, start, end);
-  const workspaces = listWorkspaces(db).filter((w) => w.incomeType !== "none");
+  const m = await monthSummary(db, month, today);
+  const y = await yearToDate(db, year, today);
+  const income = await listIncome(db, start, end);
+  const workspaces = (await listWorkspaces(db)).filter((w) => w.incomeType !== "none");
   const wsById = new Map(workspaces.map((w) => [w.id, w]));
   const nextDue = nextQuarterDue(today, year);
   const e = y.estimate;

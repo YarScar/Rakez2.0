@@ -10,9 +10,11 @@ export const metadata = { title: "Cat album" };
 
 const TILTS = [-2.2, 1.6, -0.8, 2.4, -1.5, 0.9];
 
-export default function AlbumPage() {
-  const db = getDb();
-  const album = getAlbum(db);
+export default async function AlbumPage() {
+  const db = await getDb();
+  const album = await getAlbum(db);
+  const wonDay = new Map<string, string>();
+  for (const c of album) if (c.collected && c.firstWonAt) wonDay.set(c.key, await dayIn(db, new Date(c.firstWonAt)));
   const found = album.filter((c) => c.collected).length;
   return (
     <>
@@ -42,7 +44,7 @@ export default function AlbumPage() {
               {c.collected && c.firstWonAt && (
                 <small>
                   {" "}
-                  · won {c.timesWon}× · first {formatShortDate(dayIn(db, new Date(c.firstWonAt)))}
+                  · won {c.timesWon}× · first {formatShortDate(wonDay.get(c.key) ?? "")}
                 </small>
               )}
             </figcaption>
