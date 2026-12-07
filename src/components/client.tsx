@@ -1,0 +1,172 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useFormStatus } from "react-dom";
+import { Icon, type IconName } from "./Icons";
+import { withIcons } from "@/components/Sticker";
+
+const NAV: { href: string; label: string; ico: IconName }[] = [
+  { href: "/", label: "Today", ico: "sun" },
+  { href: "/time", label: "Time", ico: "clock" },
+  { href: "/tasks", label: "Tasks", ico: "check" },
+  { href: "/projects", label: "Projects", ico: "folder" },
+  { href: "/hunt", label: "Job hunt", ico: "fish" },
+  { href: "/play", label: "Paw breaks", ico: "paw" },
+  { href: "/sync", label: "Sheet sync", ico: "mail" },
+  { href: "/invoices", label: "Invoices", ico: "receipt" },
+  { href: "/money", label: "Money", ico: "coin" },
+  { href: "/spending", label: "Spending", ico: "bag" },
+  { href: "/settings", label: "Settings", ico: "yarn" },
+];
+
+export function Nav() {
+  const path = usePathname();
+  return (
+    <>
+      {NAV.map((n) => {
+        const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
+        return (
+          <Link key={n.href} href={n.href} className="navlink" aria-current={active ? "page" : undefined}>
+            <span className="ico">
+              <Icon name={n.ico} />
+            </span>
+            {n.label}
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
+export function SubmitButton({ children, className = "btn", pendingText = "Working…" }: { children: ReactNode; className?: string; pendingText?: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" className={className} disabled={pending} aria-busy={pending}>
+      {pending ? pendingText : children}
+    </button>
+  );
+}
+
+function fmt(sec: number): string {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+/** Ticks once a second from a server-provided start time. */
+export function LiveElapsed({ startedAt }: { startedAt: string }) {
+  const start = useMemo(() => new Date(startedAt).getTime(), [startedAt]);
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+  const sec = now === null ? 0 : Math.max(0, Math.floor((now - start) / 1000));
+  return (
+    <span className="timer-face num" aria-live="off">
+      {fmt(sec)}
+    </span>
+  );
+}
+
+export interface PickerWorkspace {
+  id: number;
+  name: string;
+  emoji: string;
+}
+export interface PickerProject {
+  id: number;
+  workspaceId: number;
+  name: string;
+}
+
+/** Workspace + project selects where the project list follows the chosen workspace. */
+export function ProjectPicker({
+  workspaces,
+  projects,
+  defaultWorkspaceId,
+  defaultProjectId,
+  wsName = "workspaceId",
+  projName = "projectId",
+}: {
+  workspaces: PickerWorkspace[];
+  projects: PickerProject[];
+  defaultWorkspaceId?: number;
+  defaultProjectId?: number | null;
+  wsName?: string;
+  projName?: string;
+}) {
+  const [ws, setWs] = useState<number>(defaultWorkspaceId ?? workspaces[0]?.id ?? 0);
+  const options = projects.filter((p) => p.workspaceId === ws);
+  return (
+    <>
+      <label className="field">
+        <span>Workspace</span>
+        <select name={wsName} value={ws} onChange={(e) => setWs(Number(e.target.value))}>
+          {workspaces.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span>Project</span>
+        <select name={projName} key={ws} defaultValue={options.some((o) => o.id === defaultProjectId) ? defaultProjectId! : ""}>
+          <option value="">(none)</option>
+          {options.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+}
+
+export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn sky sm"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setDone(true);
+          setTimeout(() => setDone(false), 1800);
+        } catch {
+          /* clipboard blocked: the text is still selectable in the box */
+        }
+      }}
+    >
+      {done ? withIcons("Copied ✓") : label}
+    </button>
+  );
+}
+
+/** Day-level checkbox that toggles all its entry checkboxes (sheet sync). */
+export function DayToggle({ day, ids }: { day: string; ids: number[] }) {
+  return (
+    <label className="check">
+      <input
+        type="checkbox"
+        defaultChecked
+        aria-label={`Select all entries on ${day}`}
+        onChange={(e) => {
+          for (const id of ids) {
+            const box = document.getElementById(`entry-${id}`) as HTMLInputElement | null;
+            if (box) box.checked = e.target.checked;
+          }
+        }}
+      />
+      {day}
+    </label>
+  );
+}

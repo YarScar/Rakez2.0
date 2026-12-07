@@ -1,0 +1,124 @@
+import { z } from "zod";
+import type { DB } from "@/lib/db/client";
+import { todayIn } from "@/lib/domain/dates";
+
+export interface AppSettings {
+  personName: string;
+  timezone: string;
+  billTo: string;
+  businessName: string;
+  paymentTerms: string;
+  invoiceFooter: string;
+  savingsMin: number;
+  savingsMax: number;
+  savingsPlan: number;
+  weeklyApplicationsGoal: number;
+  weeklyJobhuntHoursGoal: number;
+  sheetTarget: "sandbox" | "google";
+  sheetId: string;
+  roundMinutes: number;
+}
+
+const KEYS = {
+  personName: "person_name",
+  timezone: "timezone",
+  billTo: "bill_to",
+  businessName: "business_name",
+  paymentTerms: "payment_terms",
+  invoiceFooter: "invoice_footer",
+  savingsMin: "savings_min",
+  savingsMax: "savings_max",
+  savingsPlan: "savings_plan",
+  weeklyApplicationsGoal: "weekly_applications_goal",
+  weeklyJobhuntHoursGoal: "weekly_jobhunt_hours_goal",
+  sheetTarget: "sheet_target",
+  sheetId: "sheet_id",
+  roundMinutes: "round_minutes",
+} as const satisfies Record<keyof AppSettings, string>;
+
+function raw(db: DB): Map<string, string> {
+  const rows = db.prepare("SELECT key, value FROM settings").all() as { key: string; value: string }[];
+  return new Map(rows.map((r) => [r.key, r.value]));
+}
+
+export function getSettings(db: DB): AppSettings {
+  const m = raw(db);
+  const str = (k: keyof AppSettings, fallback = "") => m.get(KEYS[k]) ?? fallback;
+  const num = (k: keyof AppSettings, fallback: number) => {
+    const n = Number(m.get(KEYS[k]));
+    return Number.isFinite(n) ? n : fallback;
+  };
+  return {
+    personName: str("personName", "Me"),
+    timezone: str("timezone", "America/New_York"),
+    billTo: str("billTo"),
+    businessName: str("businessName"),
+    paymentTerms: str("paymentTerms"),
+    invoiceFooter: str("invoiceFooter", "Thank you for your business!"),
+    savingsMin: num("savingsMin", 0.7),
+    savingsMax: num("savingsMax", 0.8),
+    savingsPlan: num("savingsPlan", 0.75),
+    weeklyApplicationsGoal: num("weeklyApplicationsGoal", 5),
+    weeklyJobhuntHoursGoal: num("weeklyJobhuntHoursGoal", 4),
+    sheetTarget: str("sheetTarget", "sandbox") === "google" ? "google" : "sandbox",
+    sheetId: str("sheetId"),
+    roundMinutes: num("roundMinutes", 0),
+  };
+}
+
+export const settingsSchema = z
+  .object({
+    personName: z.string().trim().min(1).max(60),
+    timezone: z.string().refine((tz) => {
+      try {
+        new Intl.DateTimeFormat("en-US", { timeZone: tz });
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Unknown time zone"),
+    billTo: z.string().trim().max(500),
+    businessName: z.string().trim().max(120),
+    paymentTerms: z.string().trim().max(300),
+    invoiceFooter: z.string().trim().max(200),
+    savingsMin: z.number().min(0).max(1),
+    savingsMax: z.number().min(0).max(1),
+    savingsPlan: z.number().min(0).max(1),
+    weeklyApplicationsGoal: z.number().int().min(0).max(200),
+    weeklyJobhuntHoursGoal: z.number().min(0).max(80),
+    sheetTarget: z.enum(["sandbox", "google"]),
+    sheetId: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_-]{20,100}$/, "That does not look like a Google Sheet ID")
+      .or(z.literal("")),
+    roundMinutes: z.number().int().refine((n) => [0, 5, 6, 10, 15, 30].includes(n), "Pick 0, 5, 6, 10, 15 or 30"),
+  })
+  .partial()
+  .refine((v) => v.savingsMin === undefined || v.savingsMax === undefined || v.savingsMin <= v.savingsMax, {
+    message: "Savings minimum must not exceed the maximum",
+  });
+
+export type SettingsPatch = z.infer<typeof settingsSchema>;
+
+export function updateSettings(db: DB, patch: unknown): AppSettings {
+  const parsed = settingsSchema.parse(patch);
+  const up = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+  db.transaction(() => {
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v === undefined) continue;
+      up.run(KEYS[k as keyof AppSettings], String(v));
+    }
+  })();
+  const s = getSettings(db);
+  if (s.savingsPlan < s.savingsMin || s.savingsPlan > s.savingsMax) {
+    // keep the planning point inside the range
+    const mid = Math.round(((s.savingsMin + s.savingsMax) / 2) * 100) / 100;
+    up.run(KEYS.savingsPlan, String(mid));
+  }
+  return getSettings(db);
+}
+
+export function today(db: DB, now: Date = new Date()): string {
+  return todayIn(getSettings(db).timezone, now);
+}

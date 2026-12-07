@@ -1,0 +1,102 @@
+/* =====================================================================
+   v4 · whimsy pass, loaded after midnight.css.
+   Brighter jewel tones, a top bookmark-tab nav instead of a sidebar,
+   stitched arched patch cards, and a drifting sky (moon-star, butterfly).
+   To drop it, delete the whimsy.css import in layout.tsx.
+   ===================================================================== */
+:root, :root:root {
+  --cream: #231a52;
+  --paper: #35297a;
+  --ink: #fff6e0;
+  --ink-soft: #d9cdf5;
+  --line: #f2b93b;
+  --pink: #f08cb5;
+  --peach: #ffa24a;
+  --butter: #ffc93c;
+  --mint: #34c2b8;
+  --sky: #7fa0ff;
+  --lav: #b794f0;
+  --plum: #8a4fa8;
+  --teal: #0f7c80;
+  --navy: #2d3a8c;
+  --on-fill: #2a1d4a;
+  --cat: #d8c8f2;
+}
+body {
+  background-color: #231a52;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cg fill='%23ffc93c'%3E%3Ccircle cx='30' cy='40' r='2' opacity='.7'/%3E%3Ccircle cx='210' cy='90' r='1.5' opacity='.6'/%3E%3Ccircle cx='120' cy='230' r='2' opacity='.6'/%3E%3Ccircle cx='270' cy='250' r='1.5' opacity='.5'/%3E%3C/g%3E%3Cg fill='%23fff6e0'%3E%3Ccircle cx='90' cy='120' r='1.2' opacity='.5'/%3E%3Ccircle cx='250' cy='30' r='1' opacity='.5'/%3E%3Ccircle cx='50' cy='270' r='1' opacity='.4'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at 12% 8%, #8a4fa8 0, transparent 38%),
+    radial-gradient(circle at 92% 14%, #0f9a9a 0, transparent 34%),
+    radial-gradient(circle at 80% 92%, #d8639a 0, transparent 32%),
+    radial-gradient(circle at 6% 88%, #2d4fc0 0, transparent 34%),
+    linear-gradient(170deg, #2e2270, #1c1948);
+  background-size: 300px 300px, auto, auto, auto, auto, auto;
+}
+
+/* ---------- the drifting sky ---------- */
+.sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.sky .s { position: absolute; font-style: normal; color: var(--butter); animation: twinkle 3.5s ease-in-out infinite; text-shadow: 0 0 12px var(--butter); }
+.s1 { top: 16%; left: 6%; font-size: 1.6rem; }
+.s2 { top: 34%; right: 8%; font-size: 1.2rem; animation-delay: -1s !important; }
+.s3 { bottom: 22%; right: 14%; font-size: 1.8rem; animation-delay: -2s !important; }
+.s4 { top: 62%; left: 12%; font-size: 1.1rem; animation-delay: -.5s !important; }
+.s5 { top: 8%; left: 46%; font-size: 1.3rem; animation-delay: -1.7s !important; }
+.shell { position: relative; z-index: 1; }
+
+/* ---------- calm pass: one card color, stitched edges kept, nothing moving ---------- */
+.sky, .page-head::after { display: none; }
+h1 { text-shadow: none; }
+body {
+  background-color: #1f1b48;
+  background-image:
+    radial-gradient(ellipse 60% 45% at 0% 0%, rgb(138 79 168 / .32), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 100% 100%, rgb(15 124 128 / .28), transparent 70%),
+    linear-gradient(170deg, #262152, #1b1a40);
+  background-size: auto;
+}
+.side { background: rgb(27 24 66 / .55); }
+.navlink:hover { background: rgb(138 79 168 / .45); }
+
+.card {
+  --stitch: color-mix(in srgb, var(--butter) 70%, transparent);
+  border: 0; border-radius: 26px; padding: 24px 26px 22px;
+  background: linear-gradient(165deg, #342c78, #2b2568);
+  outline: 2px dashed var(--stitch); outline-offset: -10px;
+  box-shadow: 0 14px 28px -16px rgb(6 4 30 / .85);
+  transition: none; transform: none;
+}
+.card:hover { transform: none; }
+.card[data-tone="mint"] { --stitch: #5fd0c6; }
+.card[data-tone="pink"] { --stitch: #f08cb5; }
+.card[data-tone="lav"] { --stitch: #b794f0; }
+.card[data-tone="sky"] { --stitch: #8fa8ff; }
+.card[data-tone="butter"], .card[data-tone="peach"] { --stitch: #ffc93c; }
+/* every card, whatever its tone, uses the same calm fill and light text */
+.main .card[data-tone], .main .card:not([data-tone]):nth-child(n) { background: linear-gradient(165deg, #342c78, #2b2568); color: var(--ink); }
+.card[data-tone] h2, .card[data-tone] h3, .card[data-tone] small, .card[data-tone] .muted, .card[data-tone] label.field { color: inherit; }
+.card > h2, .card > h3 { color: var(--ink); }
+.card .stat b, .card[data-tone] .stat b { color: var(--butter); }
+.main .card input, .main .card select, .main .card textarea { background: rgb(18 12 52 / .5); color: var(--ink); border-color: rgb(255 246 224 / .28); }
+.main .card .item { background: rgb(18 12 52 / .35); border-color: rgb(255 246 224 / .18); }
+.main .card .btn { border-color: rgb(0 0 0 / .35); box-shadow: 0 2px 0 rgb(0 0 0 / .35); }
+.main .card .btn.ghost { color: var(--ink); border-color: rgb(255 246 224 / .4); box-shadow: none; }
+.card::before { opacity: .55; top: 4px !important; }
+.btn:hover { transform: translateY(-1px); }
+.stage-card, .modal-card { border-radius: 26px; }
+.stage-card { background: linear-gradient(165deg, #342c78, #2b2568); box-shadow: 0 14px 28px -16px rgb(6 4 30 / .85); }
+
+/* breathing room: cards never touch */
+.grid { gap: 28px; }
+.stack:has(> .card), .main > .stack { gap: 28px; }
+.main > .card + .card, .main > section + section { margin-top: 28px; }
+.grid > .card + .card, .grid > section + section { margin-top: 0; }
+
+.callout, .stack > .callout, .stack > .callout:nth-child(n) { background: rgb(138 79 168 / .35); color: var(--ink); transform: none; }
+.lane { background: rgb(18 12 52 / .35); border-color: rgb(255 246 224 / .25); }
+.appcard { background: #2b2568; }
+th { background: rgb(138 79 168 / .45); }
+.hero .mascot { filter: drop-shadow(0 6px 10px rgb(0 0 0 / .3)); }
+.bubble { background: #fff6e0; color: #2a1d4a; }
+.stage-frame { background: #1d1648; }
+.stack:has(> .card), .stack:has(> section) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }

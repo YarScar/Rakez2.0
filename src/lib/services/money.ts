@@ -1,0 +1,255 @@
+import { z } from "zod";
+import type { DB } from "@/lib/db/client";
+import { nowIso } from "@/lib/db/client";
+import { isIsoDate, monthBounds } from "@/lib/domain/dates";
+import { computeSplit, type SplitResult } from "@/lib/domain/split";
+import { annualize, estimateSelfEmploymentTax, taxConfigForYear, type TaxEstimate } from "@/lib/domain/tax";
+import { getSettings } from "./settings";
+
+const isoDate = z.string().refine(isIsoDate, "Use a valid date");
+
+/* ----------------------------- income ----------------------------- */
+
+export interface Income {
+  id: number;
+  workspaceId: number;
+  receivedOn: string;
+  kind: "1099" | "w2";
+  grossCents: number;
+  withheldCents: number;
+  note: string;
+  invoiceId: number | null;
+}
+
+type IncomeRow = {
+  id: number;
+  workspace_id: number;
+  received_on: string;
+  kind: "1099" | "w2";
+  gross_cents: number;
+  withheld_cents: number;
+  note: string;
+  invoice_id: number | null;
+};
+
+const toIncome = (r: IncomeRow): Income => ({
+  id: r.id,
+  workspaceId: r.workspace_id,
+  receivedOn: r.received_on,
+  kind: r.kind,
+  grossCents: r.gross_cents,
+  withheldCents: r.withheld_cents,
+  note: r.note,
+  invoiceId: r.invoice_id,
+});
+
+export const incomeSchema = z
+  .object({
+    workspaceId: z.number().int().positive(),
+    receivedOn: isoDate,
+    kind: z.enum(["1099", "w2"]),
+    grossCents: z.number().int().min(0).max(100_000_000),
+    withheldCents: z.number().int().min(0).max(100_000_000).default(0),
+    note: z.string().trim().max(200).default(""),
+  })
+  .refine((v) => v.withheldCents <= v.grossCents, { message: "Withholding cannot exceed gross pay", path: ["withheldCents"] });
+
+export function addIncome(db: DB, input: unknown): Income {
+  const i = incomeSchema.parse(input);
+  const info = db
+    .prepare("INSERT INTO incomes (workspace_id, received_on, kind, gross_cents, withheld_cents, note, created_at) VALUES (?,?,?,?,?,?,?)")
+    .run(i.workspaceId, i.receivedOn, i.kind, i.grossCents, i.withheldCents, i.note, nowIso());
+  return toIncome(db.prepare("SELECT * FROM incomes WHERE id = ?").get(Number(info.lastInsertRowid)) as IncomeRow);
+}
+
+export function listIncome(db: DB, from: string, to: string): Income[] {
+  return (db.prepare("SELECT * FROM incomes WHERE received_on BETWEEN ? AND ? ORDER BY received_on DESC, id DESC").all(from, to) as IncomeRow[]).map(toIncome);
+}
+
+export function deleteIncome(db: DB, id: number): void {
+  db.prepare("DELETE FROM incomes WHERE id = ?").run(id);
+}
+
+/* --------------------------- transactions -------------------------- */
+
+export const SPENDING_CATEGORIES = [
+  "Food & coffee",
+  "Groceries",
+  "Transport",
+  "Fun & outings",
+  "Shopping",
+  "Subscriptions",
+  "Health",
+  "Gifts",
+  "Learning",
+  "Other",
+] as const;
+
+export const BUSINESS_CATEGORIES = ["Software & tools", "Equipment", "Supplies", "Travel", "Education", "Other business"] as const;
+
+export interface Transaction {
+  id: number;
+  occurredOn: string;
+  amountCents: number;
+  merchant: string;
+  category: string;
+  kind: "need" | "want" | "business";
+  note: string;
+  source: string;
+  account: string | null;
+  externalId: string | null;
+}
+
+type TxnRow = {
+  id: number;
+  occurred_on: string;
+  amount_cents: number;
+  merchant: string;
+  category: string;
+  kind: Transaction["kind"];
+  note: string;
+  source: string;
+  account: string | null;
+  external_id: string | null;
+};
+
+const toTxn = (r: TxnRow): Transaction => ({
+  id: r.id,
+  occurredOn: r.occurred_on,
+  amountCents: r.amount_cents,
+  merchant: r.merchant,
+  category: r.category,
+  kind: r.kind,
+  note: r.note,
+  source: r.source,
+  account: r.account,
+  externalId: r.external_id,
+});
+
+export const transactionSchema = z.object({
+  occurredOn: isoDate,
+  amountCents: z.number().int().positive("Enter an amount").max(100_000_000),
+  merchant: z.string().trim().min(1, "Where was it?").max(120),
+  category: z.string().trim().min(1).max(60),
+  kind: z.enum(["need", "want", "business"]),
+  note: z.string().trim().max(300).default(""),
+  /** Where the row came from: 'manual' now; 'csv' / 'plaid' later. */
+  source: z.string().trim().min(1).max(30).default("manual"),
+  account: z.string().trim().max(60).nullable().default(null),
+  /** Stable id from the source so re-importing the same statement cannot duplicate rows. */
+  externalId: z.string().trim().min(1).max(120).nullable().default(null),
+});
+
+export class DuplicateTransactionError extends Error {}
+
+export function addTransaction(db: DB, input: unknown): Transaction {
+  const t = transactionSchema.parse(input);
+  try {
+    const info = db
+      .prepare(
+        `INSERT INTO transactions (occurred_on, amount_cents, merchant, category, kind, note, source, account, external_id, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      )
+      .run(t.occurredOn, t.amountCents, t.merchant, t.category, t.kind, t.note, t.source, t.account, t.externalId, nowIso());
+    return toTxn(db.prepare("SELECT * FROM transactions WHERE id = ?").get(Number(info.lastInsertRowid)) as TxnRow);
+  } catch (e) {
+    if (e instanceof Error && /UNIQUE constraint failed/.test(e.message)) {
+      throw new DuplicateTransactionError("That transaction was already imported.");
+    }
+    throw e;
+  }
+}
+
+export function listTransactions(db: DB, from: string, to: string): Transaction[] {
+  return (db.prepare("SELECT * FROM transactions WHERE occurred_on BETWEEN ? AND ? ORDER BY occurred_on DESC, id DESC").all(from, to) as TxnRow[]).map(toTxn);
+}
+
+export function deleteTransaction(db: DB, id: number): void {
+  db.prepare("DELETE FROM transactions WHERE id = ?").run(id);
+}
+
+export interface CategoryTotal {
+  category: string;
+  cents: number;
+  count: number;
+}
+
+export function spendingByCategory(db: DB, from: string, to: string): CategoryTotal[] {
+  return (
+    db
+      .prepare(
+        `SELECT category, SUM(amount_cents) AS cents, COUNT(*) AS count FROM transactions
+         WHERE kind != 'business' AND occurred_on BETWEEN ? AND ? GROUP BY category ORDER BY cents DESC`,
+      )
+      .all(from, to) as { category: string; cents: number; count: number }[]
+  ).map((r) => ({ category: r.category, cents: r.cents, count: r.count }));
+}
+
+function sum(db: DB, sql: string, ...args: unknown[]): number {
+  const r = db.prepare(sql).get(...args) as { v: number | null };
+  return r.v ?? 0;
+}
+
+/* ------------------------------ summaries ----------------------------- */
+
+export interface YearToDate {
+  year: number;
+  monthsElapsed: number;
+  gross1099: number;
+  businessExpenses: number;
+  netProfit: number;
+  w2Gross: number;
+  w2Withheld: number;
+  annualNetProfit: number;
+  annualW2: number;
+  estimate: TaxEstimate;
+}
+
+export function yearToDate(db: DB, year: number, today: string): YearToDate {
+  const from = `${year}-01-01`;
+  const to = `${year}-12-31`;
+  const gross1099 = sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='1099' AND received_on BETWEEN ? AND ?", from, to);
+  const w2Gross = sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", from, to);
+  const w2Withheld = sum(db, "SELECT SUM(withheld_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", from, to);
+  const businessExpenses = sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind='business' AND occurred_on BETWEEN ? AND ?", from, to);
+  const netProfit = Math.max(0, gross1099 - businessExpenses);
+
+  const thisYear = Number(today.slice(0, 4));
+  const monthsElapsed = year < thisYear ? 12 : year > thisYear ? 1 : Number(today.slice(5, 7));
+  const annualNetProfit = annualize(netProfit, monthsElapsed);
+  const annualW2 = annualize(w2Gross, monthsElapsed);
+  const estimate = estimateSelfEmploymentTax({ netProfit: annualNetProfit, w2Wages: annualW2 }, taxConfigForYear(year));
+  return { year, monthsElapsed, gross1099, businessExpenses, netProfit, w2Gross, w2Withheld, annualNetProfit, annualW2, estimate };
+}
+
+export interface MonthSummary {
+  month: string;
+  gross1099: number;
+  w2Net: number;
+  earnings: number;
+  businessExpenses: number;
+  taxSetAside: number;
+  setAsideRate: number;
+  spent: number;
+  split: SplitResult;
+}
+
+export function monthSummary(db: DB, month: string, today: string): MonthSummary {
+  const { start, end } = monthBounds(month);
+  const year = Number(month.slice(0, 4));
+  const ytd = yearToDate(db, year, today);
+  const gross1099 = sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='1099' AND received_on BETWEEN ? AND ?", start, end);
+  const w2Net = sum(db, "SELECT SUM(gross_cents - withheld_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", start, end);
+  const businessExpenses = sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind='business' AND occurred_on BETWEEN ? AND ?", start, end);
+  const spent = sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind != 'business' AND occurred_on BETWEEN ? AND ?", start, end);
+  const taxSetAside = Math.round(Math.max(0, gross1099 - businessExpenses) * ytd.estimate.setAsideRate);
+  const s = getSettings(db);
+  const earnings = gross1099 + w2Net;
+  const split = computeSplit({
+    earnings,
+    taxSetAside,
+    spent,
+    targets: { savingsMin: s.savingsMin, savingsMax: s.savingsMax, savingsPlan: s.savingsPlan },
+  });
+  return { month, gross1099, w2Net, earnings, businessExpenses, taxSetAside, setAsideRate: ytd.estimate.setAsideRate, spent, split };
+}
