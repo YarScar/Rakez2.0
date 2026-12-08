@@ -18,7 +18,7 @@ import {
   updateApplication,
   updateInterviewNotes,
 } from "@/lib/services/jobhunt";
-import { addIncome, addTransaction, deleteIncome, deleteTransaction, setBalance } from "@/lib/services/money";
+import { addIncome, addTransaction, deleteIncome, deleteTransaction, setBalance, setMonthlyIncome } from "@/lib/services/money";
 import { getSettings, today, updateSettings } from "@/lib/services/settings";
 import { confirmPush } from "@/lib/services/sync";
 import { createTask, deleteTask, setTaskStatus, type TaskStatus } from "@/lib/services/tasks";
@@ -182,6 +182,20 @@ export async function addIncomeAction(fd: FormData) {
       note: str(fd, "note"),
     }),
   "Income added 💰");
+}
+
+export async function saveMonthlyIncomeAction(fd: FormData) {
+  return act(
+    back(fd, "/money"),
+    async () =>
+      setMonthlyIncome(await getDb(), {
+        workspaceId: int(fd, "workspaceId"),
+        month: str(fd, "month"),
+        grossCents: money(fd, "gross"),
+        withheldCents: optMoney(fd, "withheld") ?? 0,
+      }),
+    "Month saved 💰",
+  );
 }
 
 export async function deleteIncomeAction(fd: FormData) {

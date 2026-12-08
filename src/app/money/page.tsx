@@ -9,7 +9,7 @@ import { getBalances, listIncome, monthSummary, yearToDate } from "@/lib/service
 import { today as todayFor } from "@/lib/services/settings";
 import { listWorkspaces } from "@/lib/services/workspaces";
 import { one, type Search } from "@/lib/web";
-import { addIncomeAction, deleteIncomeAction, saveBalanceAction } from "../actions";
+import { addIncomeAction, deleteIncomeAction, saveBalanceAction, saveMonthlyIncomeAction } from "../actions";
 import { Sticker, withIcons } from "@/components/Sticker";
 
 export const dynamic = "force-dynamic";
@@ -124,8 +124,25 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         </div>
 
         <div className="stack">
+          <Card tone="lav">
+            <h2>Monthly income</h2>
+            <p className="tiny muted">Type what a job paid you for a month. Self-employed jobs are logged as sole-proprietor income, so taxes, savings and spending update from it. Saving the same month again replaces it.</p>
+            <form action={saveMonthlyIncomeAction} className="form">
+              <input type="hidden" name="back" value={here} />
+              <div className="fields">
+                <label className="field"><span>Job</span>
+                  <select name="workspaceId">{workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+                </label>
+                <label className="field"><span>Month</span><input type="month" name="month" defaultValue={month} required /></label>
+                <label className="field"><span>Total earned $</span><input name="gross" inputMode="decimal" required placeholder="2636.00" /></label>
+                <label className="field"><span>Withheld $ (W-2 jobs only)</span><input name="withheld" inputMode="decimal" placeholder="0" /></label>
+              </div>
+              <div><SubmitButton className="btn pink">Save month</SubmitButton></div>
+            </form>
+          </Card>
+
           <Card tone="butter">
-            <h2>Add income</h2>
+            <h2>Add a single payment</h2>
             <form action={addIncomeAction} className="form">
               <input type="hidden" name="back" value={here} />
               <div className="fields">

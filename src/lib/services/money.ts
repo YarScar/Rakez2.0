@@ -5,6 +5,7 @@ import { isIsoDate, monthBounds } from "@/lib/domain/dates";
 import { computeSplit, type SplitResult } from "@/lib/domain/split";
 import { annualize, estimateSelfEmploymentTax, taxConfigForYear, type TaxEstimate } from "@/lib/domain/tax";
 import { getSettings, updateSettings } from "./settings";
+import { getWorkspace } from "./workspaces";
 
 const isoDate = z.string().refine(isIsoDate, "Use a valid date");
 
@@ -60,6 +61,50 @@ export async function addIncome(db: DB, input: unknown): Promise<Income> {
     .prepare("INSERT INTO incomes (workspace_id, received_on, kind, gross_cents, withheld_cents, note, created_at) VALUES (?,?,?,?,?,?,?)")
     .run(i.workspaceId, i.receivedOn, i.kind, i.grossCents, i.withheldCents, i.note, nowIso());
   return toIncome((await db.prepare("SELECT * FROM incomes WHERE id = ?").get(Number(info.lastInsertRowid))) as IncomeRow);
+}
+
+export const MONTHLY_NOTE = "Monthly total";
+
+export const monthlyIncomeSchema = z.object({
+  workspaceId: z.number().int().positive(),
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Pick a month"),
+  grossCents: z.number().int().min(0).max(100_000_000),
+  withheldCents: z.number().int().min(0).max(100_000_000).default(0),
+});
+
+/**
+ * One income total per job per month, dated the last day of the month. Saving the same month again
+ * replaces the earlier total instead of adding to it, and 0 removes it. The type (self-employed or
+ * W-2) comes from the job, so a sole-proprietor job is always logged as 1099 income.
+ */
+export async function setMonthlyIncome(db: DB, input: unknown): Promise<{ income: Income | null; replaced: boolean }> {
+  const i = monthlyIncomeSchema.parse(input);
+  const ws = await getWorkspace(db, i.workspaceId);
+  if (!ws) throw new Error("That job does not exist");
+  if (ws.incomeType === "none") throw new Error("That workspace does not earn income");
+  const receivedOn = monthBounds(i.month).end;
+  const existing = (await db
+    .prepare("SELECT * FROM incomes WHERE workspace_id = ? AND received_on = ? AND note = ?")
+    .get(i.workspaceId, receivedOn, MONTHLY_NOTE)) as IncomeRow | undefined;
+  if (existing) {
+    if (i.grossCents === 0) {
+      await deleteIncome(db, existing.id);
+      return { income: null, replaced: true };
+    }
+    if (i.withheldCents > i.grossCents) throw new Error("Withholding cannot exceed gross pay");
+    await db.prepare("UPDATE incomes SET gross_cents = ?, withheld_cents = ?, kind = ? WHERE id = ?").run(i.grossCents, ws.incomeType === "w2" ? i.withheldCents : 0, ws.incomeType, existing.id);
+    return { income: toIncome((await db.prepare("SELECT * FROM incomes WHERE id = ?").get(existing.id)) as IncomeRow), replaced: true };
+  }
+  if (i.grossCents === 0) return { income: null, replaced: false };
+  const income = await addIncome(db, {
+    workspaceId: i.workspaceId,
+    receivedOn,
+    kind: ws.incomeType,
+    grossCents: i.grossCents,
+    withheldCents: ws.incomeType === "w2" ? i.withheldCents : 0,
+    note: MONTHLY_NOTE,
+  });
+  return { income, replaced: false };
 }
 
 export async function listIncome(db: DB, from: string, to: string): Promise<Income[]> {

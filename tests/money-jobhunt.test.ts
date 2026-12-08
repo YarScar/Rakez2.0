@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DB } from "@/lib/db/client";
-import { addIncome, addTransaction, DuplicateTransactionError, getBalances, monthSummary, setBalance, spendingByCategory, yearToDate } from "@/lib/services/money";
+import { addIncome, addTransaction, DuplicateTransactionError, getBalances, listIncome, monthSummary, setBalance, setMonthlyIncome, spendingByCategory, yearToDate } from "@/lib/services/money";
 import {
   addContact,
   addInterview,
@@ -101,6 +101,22 @@ describe("income and taxes", () => {
     // Editing a card later sets it to exactly what you type.
     await setBalance(db, "regular", $(17000), "2026-12-22");
     expect((await getBalances(db, "2026-12-22")).regularCents).toBe($(17000));
+  });
+
+  it("logs one total per job per month and replaces it when saved again", async () => {
+    const inc = (await ws(db, "inc")).id;
+    const job2 = (await ws(db, "job2")).id;
+    const first = await setMonthlyIncome(db, { workspaceId: inc, month: "2027-01", grossCents: $(2636) });
+    expect(first.income).toMatchObject({ kind: "1099", receivedOn: "2027-01-31", grossCents: $(2636), note: "Monthly total" });
+    const again = await setMonthlyIncome(db, { workspaceId: inc, month: "2027-01", grossCents: $(3000) });
+    expect(again.replaced).toBe(true);
+    expect((await listIncome(db, "2027-01-01", "2027-01-31")).map((x) => x.grossCents)).toEqual([$(3000)]);
+
+    const w2 = await setMonthlyIncome(db, { workspaceId: job2, month: "2027-01", grossCents: $(1000), withheldCents: $(120) });
+    expect(w2.income).toMatchObject({ kind: "w2", withheldCents: $(120) });
+    await setMonthlyIncome(db, { workspaceId: inc, month: "2027-01", grossCents: 0 }); // 0 removes the month
+    expect((await listIncome(db, "2027-01-01", "2027-01-31")).map((x) => x.kind)).toEqual(["w2"]);
+    await expect(setMonthlyIncome(db, { workspaceId: (await ws(db, "personal")).id, month: "2027-01", grossCents: $(5) })).rejects.toThrow();
   });
 
   it("respects changed savings targets", async () => {
