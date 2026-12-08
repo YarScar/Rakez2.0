@@ -1,13 +1,4 @@
 [
-  {
-    "job": "inc",
-    "month": "2026-01",
-    "amount": 0
-  },
-  {
-    "job": "job2",
-    "month": "2026-01",
-    "amount": 0,
-    "withheld": 0
-  }
+  { "job": "inc", "date": "2026-08-07", "amount": 200, "note": "Ramp 6VVVA6A4HL (INV-001)" },
+  { "job": "job2", "month": "2026-01", "amount": 0, "withheld": 0 }
 ]

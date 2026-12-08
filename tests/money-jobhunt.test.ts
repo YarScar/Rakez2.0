@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DB } from "@/lib/db/client";
-import { addIncome, addTransaction, DuplicateTransactionError, getBalances, listIncome, monthSummary, resetMoney, setBalance, setMonthlyIncome, spendingByCategory, yearToDate } from "@/lib/services/money";
+import { addIncome, addTransaction, DuplicateTransactionError, getBalances, listIncome, monthSummary, resetMoney, setBalance, setMonthlyIncome, spendingByCategory, upsertIncome, yearToDate } from "@/lib/services/money";
 import {
   addContact,
   addInterview,
@@ -141,6 +141,15 @@ describe("income and taxes", () => {
     await setMonthlyIncome(db, { workspaceId: inc, month: "2026-12", grossCents: $(2000) });
     expect((await getBalances(db, "2026-12-08")).totalSavingsCents).toBe($(1500));
     expect((await ws(db, "inc")).id).toBe(inc); // other data survives a money reset
+  });
+
+  it("imports a dated payment once, even if the same receipt is imported again", async () => {
+    const inc = (await ws(db, "inc")).id;
+    const pay = { workspaceId: inc, receivedOn: "2026-10-15", kind: "1099", grossCents: $(2535), note: "Ramp QGEDJPW3G3 (INV-003)" };
+    expect((await upsertIncome(db, pay)).created).toBe(true);
+    expect((await upsertIncome(db, pay)).created).toBe(false);
+    await upsertIncome(db, { ...pay, grossCents: $(2600) }); // a corrected amount replaces it
+    expect((await listIncome(db, "2026-10-01", "2026-10-31")).map((x) => x.grossCents)).toEqual([$(2600)]);
   });
 
   it("respects changed savings targets", async () => {

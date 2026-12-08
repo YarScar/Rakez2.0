@@ -107,6 +107,21 @@ export async function setMonthlyIncome(db: DB, input: unknown): Promise<{ income
   return { income, replaced: false };
 }
 
+/**
+ * Record one payment on its real date, once. A payment is identified by job + date + note (put the
+ * payment or invoice id in the note), so importing the same receipt twice updates it instead of
+ * adding it again.
+ */
+export async function upsertIncome(db: DB, input: unknown): Promise<{ income: Income; created: boolean }> {
+  const i = incomeSchema.parse(input);
+  const existing = (await db
+    .prepare("SELECT * FROM incomes WHERE workspace_id = ? AND received_on = ? AND note = ?")
+    .get(i.workspaceId, i.receivedOn, i.note)) as IncomeRow | undefined;
+  if (!existing) return { income: await addIncome(db, i), created: true };
+  await db.prepare("UPDATE incomes SET kind = ?, gross_cents = ?, withheld_cents = ? WHERE id = ?").run(i.kind, i.grossCents, i.withheldCents, existing.id);
+  return { income: toIncome((await db.prepare("SELECT * FROM incomes WHERE id = ?").get(existing.id)) as IncomeRow), created: false };
+}
+
 export async function listIncome(db: DB, from: string, to: string): Promise<Income[]> {
   return ((await db.prepare("SELECT * FROM incomes WHERE received_on BETWEEN ? AND ? ORDER BY received_on DESC, id DESC").all(from, to)) as IncomeRow[]).map(toIncome);
 }
