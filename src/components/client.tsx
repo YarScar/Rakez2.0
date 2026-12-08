@@ -215,7 +215,7 @@ export function EditableStat({
           <input type="hidden" name="field" value={field} />
           <input type="hidden" name="tracked" value={trackedCents} />
           <b className="num">
-            <span aria-hidden="true">$</span>
+            $
             <input
               name="amount"
               inputMode="decimal"
@@ -234,8 +234,8 @@ export function EditableStat({
         <b className="num">{money(totalCents)}</b>
       )}
       {hint ? <small>{hint}</small> : null}
-      {adjust !== 0 && !editing ? <small className="stat-extra">includes {adjust > 0 ? "+" : "−"}{money(Math.abs(adjust))} you added</small> : null}
-      <small className="edit-hint">{editing ? "enter to save · esc to cancel" : "✎ double-click to edit"}</small>
+      {adjust !== 0 ? <small className="stat-extra">includes {adjust > 0 ? "+" : "−"}{money(Math.abs(adjust))} you added</small> : null}
+      <small className="edit-hint">{editing ? "↵ save · esc cancel" : "✎ double-click to edit"}</small>
     </Card>
   );
 }
