@@ -18,7 +18,7 @@ import {
   updateApplication,
   updateInterviewNotes,
 } from "@/lib/services/jobhunt";
-import { addIncome, addTransaction, deleteIncome, deleteTransaction } from "@/lib/services/money";
+import { addIncome, addTransaction, deleteIncome, deleteTransaction, setBalance } from "@/lib/services/money";
 import { getSettings, today, updateSettings } from "@/lib/services/settings";
 import { confirmPush } from "@/lib/services/sync";
 import { createTask, deleteTask, setTaskStatus, type TaskStatus } from "@/lib/services/tasks";
@@ -330,21 +330,22 @@ export async function syncBlockToGoogleAction(fd: FormData) {
 
 /* ------------------------------ settings ------------------------------ */
 
-const BALANCE_FIELDS = {
-  earned: "balanceEarnedCents",
-  tax: "balanceTaxCents",
-  savings: "balanceSavingsCents",
-  spending: "balanceSpendingCents",
-} as const;
+const BALANCE_FIELDS = ["tax", "regular", "spending"] as const;
 
 export async function saveBalanceAction(fd: FormData) {
-  const key = BALANCE_FIELDS[str(fd, "field") as keyof typeof BALANCE_FIELDS];
-  if (!key) throw new UserError("Unknown card");
-  // The typed number is the new total; store how far it is from what Nook tracked.
+  const field = BALANCE_FIELDS.find((f) => f === str(fd, "field"));
+  if (!field) throw new UserError("Unknown card");
+  // The typed number is what you have right now. Blank leaves it alone.
   const typed = optMoney(fd, "amount");
-  const tracked = int(fd, "tracked");
-  const adjust = typed === null ? 0 : typed - tracked;
-  return act(back(fd, "/money"), async () => updateSettings(await getDb(), { [key]: adjust }), "Saved 🐷");
+  return act(
+    back(fd, "/money"),
+    async () => {
+      if (typed === null) return;
+      const db = await getDb();
+      await setBalance(db, field, typed, await today(db));
+    },
+    "Saved 🐷",
+  );
 }
 
 export async function saveSettingsAction(fd: FormData) {

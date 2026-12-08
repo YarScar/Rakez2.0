@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DB } from "@/lib/db/client";
-import { addIncome, addTransaction, DuplicateTransactionError, monthSummary, spendingByCategory, yearToDate } from "@/lib/services/money";
+import { addIncome, addTransaction, DuplicateTransactionError, getBalances, monthSummary, setBalance, spendingByCategory, yearToDate } from "@/lib/services/money";
 import {
   addContact,
   addInterview,
@@ -76,13 +76,31 @@ describe("income and taxes", () => {
     expect(exact.floorApplied).toBe(false);
   });
 
-  it("stores hand adjustments (negative allowed) and rejects absurd values", async () => {
-    expect((await getSettings(db)).balanceSavingsCents).toBe(0);
-    await updateSettings(db, { balanceEarnedCents: $(300), balanceTaxCents: $(1200), balanceSavingsCents: $(5400.5), balanceSpendingCents: $(80) });
-    const s = await getSettings(db);
-    expect(s.balanceEarnedCents).toBe($(300));
-    expect([s.balanceTaxCents, s.balanceSavingsCents, s.balanceSpendingCents]).toEqual([$(1200), $(5400.5), $(80)]);
-    await expect(updateSettings(db, { balanceTaxCents: 1e15 })).rejects.toThrow();
+  it("starts balances from what you have today, then income and spending move them", async () => {
+    const inc = (await ws(db, "inc")).id;
+    expect(await getBalances(db, "2026-12-08")).toMatchObject({ startDate: null, taxCents: 0, regularCents: 0, spendingCents: 0 });
+
+    await setBalance(db, "tax", $(2149.75), "2026-12-08");
+    await setBalance(db, "regular", $(16425.18), "2026-12-08");
+    await setBalance(db, "spending", $(730.23), "2026-12-08");
+    const start = await getBalances(db, "2026-12-08");
+    expect([start.taxCents, start.regularCents, start.spendingCents]).toEqual([$(2149.75), $(16425.18), $(730.23)]);
+    expect(start.totalSavingsCents).toBe($(18574.93));
+
+    // Income on the start day is already in those numbers; later income is split.
+    await addIncome(db, { workspaceId: inc, receivedOn: "2026-12-08", kind: "1099", grossCents: $(5000) });
+    expect((await getBalances(db, "2026-12-08")).totalSavingsCents).toBe($(18574.93));
+    await addIncome(db, { workspaceId: inc, receivedOn: "2026-12-20", kind: "1099", grossCents: $(2000) });
+    const after = await getBalances(db, "2026-12-21");
+    expect(after.taxCents).toBe($(2149.75) + $(500)); // 25% minimum set-aside
+    expect(after.regularCents).toBe($(16425.18) + $(1000)); // 75% of 2000 is savings, minus the 500 for taxes
+    expect(after.spendingCents).toBe($(730.23) + $(500)); // the other 25%
+    await addTransaction(db, { occurredOn: "2026-12-22", amountCents: $(100), merchant: "Cafe", category: "Food & coffee", kind: "want" });
+    expect((await getBalances(db, "2026-12-22")).spendingCents).toBe($(730.23) + $(500) - $(100));
+
+    // Editing a card later sets it to exactly what you type.
+    await setBalance(db, "regular", $(17000), "2026-12-22");
+    expect((await getBalances(db, "2026-12-22")).regularCents).toBe($(17000));
   });
 
   it("respects changed savings targets", async () => {

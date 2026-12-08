@@ -4,7 +4,7 @@ import { nowIso } from "@/lib/db/client";
 import { isIsoDate, monthBounds } from "@/lib/domain/dates";
 import { computeSplit, type SplitResult } from "@/lib/domain/split";
 import { annualize, estimateSelfEmploymentTax, taxConfigForYear, type TaxEstimate } from "@/lib/domain/tax";
-import { getSettings } from "./settings";
+import { getSettings, updateSettings } from "./settings";
 
 const isoDate = z.string().refine(isIsoDate, "Use a valid date");
 
@@ -258,4 +258,66 @@ export async function monthSummary(db: DB, month: string, today: string): Promis
     targets: { savingsMin: s.savingsMin, savingsMax: s.savingsMax, savingsPlan: s.savingsPlan },
   });
   return { month, gross1099, w2Net, earnings, businessExpenses, taxSetAside, setAsideRate: ytd.setAsideRate, spent, split };
+}
+
+/* ------------------------------ balances ------------------------------ */
+
+export interface Balances {
+  /** Day the starting balances were entered, or null when they have not been set up. */
+  startDate: string | null;
+  taxCents: number;
+  /** Savings beyond taxes. */
+  regularCents: number;
+  /** Regular savings plus the tax money. */
+  totalSavingsCents: number;
+  spendingCents: number;
+}
+
+export type BalanceField = "tax" | "regular" | "spending";
+
+/** What income and spending after the start date have added to each balance. */
+async function sinceStart(db: DB, startDate: string, today: string) {
+  const s = await getSettings(db);
+  const gross1099 = await sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='1099' AND received_on > ?", startDate);
+  const w2Net = await sum(db, "SELECT SUM(gross_cents - withheld_cents) AS v FROM incomes WHERE kind='w2' AND received_on > ?", startDate);
+  const businessExpenses = await sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind='business' AND occurred_on > ?", startDate);
+  const spent = await sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind != 'business' AND occurred_on > ?", startDate);
+  const ytd = await yearToDate(db, Number(today.slice(0, 4)), today);
+  const earnings = gross1099 + w2Net;
+  const tax = Math.round(Math.max(0, gross1099 - businessExpenses) * ytd.setAsideRate);
+  const savingsWhole = Math.round(earnings * s.savingsPlan); // taxes count as savings
+  return { tax, regular: savingsWhole - tax, spending: earnings - savingsWhole - spent };
+}
+
+export async function getBalances(db: DB, today: string): Promise<Balances> {
+  const s = await getSettings(db);
+  if (!s.balanceStartDate) {
+    return { startDate: null, taxCents: 0, regularCents: 0, totalSavingsCents: 0, spendingCents: 0 };
+  }
+  const add = await sinceStart(db, s.balanceStartDate, today);
+  const taxCents = s.balanceStartTaxCents + add.tax;
+  const regularCents = s.balanceStartRegularCents + add.regular;
+  return {
+    startDate: s.balanceStartDate,
+    taxCents,
+    regularCents,
+    totalSavingsCents: taxCents + regularCents,
+    spendingCents: s.balanceStartSpendingCents + add.spending,
+  };
+}
+
+/**
+ * Set one balance to exactly what the user says they have right now. Income and spending entered
+ * after the start day then move it, so the starting amount is whatever makes today's number right.
+ */
+export async function setBalance(db: DB, field: BalanceField, cents: number, today: string): Promise<Balances> {
+  let s = await getSettings(db);
+  if (!s.balanceStartDate) {
+    await updateSettings(db, { balanceStartDate: today });
+    s = await getSettings(db);
+  }
+  const add = await sinceStart(db, s.balanceStartDate, today);
+  const keys = { tax: "balanceStartTaxCents", regular: "balanceStartRegularCents", spending: "balanceStartSpendingCents" } as const;
+  await updateSettings(db, { [keys[field]]: Math.round(cents) - add[field] });
+  return getBalances(db, today);
 }

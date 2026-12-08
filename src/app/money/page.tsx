@@ -4,9 +4,9 @@ import { addDays, formatShortDate, monthBounds, monthLabel, monthOf } from "@/li
 import { formatPct, formatUSD, formatUSDWhole } from "@/lib/domain/money";
 import { estimatedPaymentSchedule, nextQuarterDue } from "@/lib/domain/tax";
 import { EditableStat, SubmitButton } from "@/components/client";
-import { Card, Empty, PageHead, Pill, RangeBar, Toast } from "@/components/ui";
-import { listIncome, monthSummary, yearToDate } from "@/lib/services/money";
-import { getSettings, today as todayFor } from "@/lib/services/settings";
+import { Card, Empty, PageHead, Pill, RangeBar, Stat, Toast } from "@/components/ui";
+import { getBalances, listIncome, monthSummary, yearToDate } from "@/lib/services/money";
+import { today as todayFor } from "@/lib/services/settings";
 import { listWorkspaces } from "@/lib/services/workspaces";
 import { one, type Search } from "@/lib/web";
 import { addIncomeAction, deleteIncomeAction, saveBalanceAction } from "../actions";
@@ -19,7 +19,6 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const db = await getDb();
   const today = await todayFor(db);
-  const settings = await getSettings(db);
   const mq = one(sp.m);
   const month = mq && /^\d{4}-(0[1-9]|1[0-2])$/.test(mq) ? mq : monthOf(today);
   const { start, end } = monthBounds(month);
@@ -35,9 +34,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const nextDue = nextQuarterDue(today, year);
   const e = y.estimate;
   const here = `/money?m=${month}`;
-  const taxTotal = Math.max(0, m.taxSetAside + settings.balanceTaxCents);
-  // Savings count taxes first, so the total includes the tax money; the rest is "beyond taxes".
-  const savingsTotal = Math.max(0, m.split.savingsTarget + settings.balanceSavingsCents);
+  const bal = await getBalances(db, today);
 
   const total = Math.max(1, m.earnings);
   const taxPct = Math.min(1, m.taxSetAside / total);
@@ -53,10 +50,10 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       </PageHead>
 
       <div className="grid cols-4" style={{ marginBottom: 24 }}>
-        <EditableStat label="Earned" field="earned" action={saveBalanceAction} back={here} trackedCents={m.earnings} totalCents={Math.max(0, m.earnings + settings.balanceEarnedCents)} hint={`${formatUSD(m.gross1099)} self-employed · ${formatUSD(m.w2Net)} W-2 take-home`} tone="pink" />
-        <EditableStat label="Tax set-aside" field="tax" action={saveBalanceAction} back={here} trackedCents={m.taxSetAside} totalCents={taxTotal} hint={`~${formatPct(m.setAsideRate)} of self-employed income`} tone="peach" />
-        <EditableStat label="Total savings" field="savings" action={saveBalanceAction} back={here} trackedCents={m.split.savingsTarget} totalCents={savingsTotal} hint={`${formatUSD(taxTotal)} for taxes · ${formatUSD(Math.max(0, savingsTotal - taxTotal))} beyond taxes`} tone="mint" />
-        <EditableStat label="Spending budget" field="spending" action={saveBalanceAction} back={here} trackedCents={m.split.spendingBudget} totalCents={Math.max(0, m.split.spendingBudget + settings.balanceSpendingCents)} hint={`${formatUSD(m.spent)} spent · range ${formatUSDWhole(m.split.spendingBudgetMin)}–${formatUSDWhole(m.split.spendingBudgetMax)}`} tone="butter" />
+        <Stat label="Earned" value={formatUSD(m.earnings)} hint={`${formatUSD(m.gross1099)} self-employed · ${formatUSD(m.w2Net)} W-2 take-home`} tone="pink" />
+        <EditableStat label="Tax savings" field="tax" action={saveBalanceAction} back={here} totalCents={bal.taxCents} hint={`${formatPct(y.setAsideRate)} of each self-employed payment goes here`} tone="peach" />
+        <EditableStat label="Regular savings" field="regular" action={saveBalanceAction} back={here} totalCents={bal.regularCents} hint={`${formatUSD(bal.totalSavingsCents)} total savings, including taxes`} tone="mint" />
+        <EditableStat label="Spending money" field="spending" action={saveBalanceAction} back={here} totalCents={bal.spendingCents} hint={`${formatUSD(m.spent)} spent in ${monthLabel(month)} · plan ${formatUSDWhole(m.split.spendingBudget)}/mo`} tone="butter" />
       </div>
 
       <Card tone="lav" style={{ marginBottom: 24 }}>

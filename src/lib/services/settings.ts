@@ -14,11 +14,12 @@ export interface AppSettings {
   savingsPlan: number;
   /** Never suggest setting aside less than this share of self-employed income (0.25 = 25%). */
   taxFloor: number;
-  /** Hand adjustments to the Money cards, in cents (can be negative). Added to what Nook tracks. */
-  balanceEarnedCents: number;
-  balanceTaxCents: number;
-  balanceSavingsCents: number;
-  balanceSpendingCents: number;
+    /** Day the starting balances below were entered; income and spending after it moves the balances. "" = not set up yet. */
+  balanceStartDate: string;
+  balanceStartTaxCents: number;
+  /** Regular savings = total savings minus the tax money. */
+  balanceStartRegularCents: number;
+  balanceStartSpendingCents: number;
   weeklyApplicationsGoal: number;
   weeklyJobhuntHoursGoal: number;
   sheetTarget: "sandbox" | "google";
@@ -37,10 +38,10 @@ const KEYS = {
   savingsMax: "savings_max",
   savingsPlan: "savings_plan",
   taxFloor: "tax_floor",
-  balanceEarnedCents: "balance_earned_cents",
-  balanceTaxCents: "balance_tax_cents",
-  balanceSavingsCents: "balance_savings_cents",
-  balanceSpendingCents: "balance_spending_cents",
+  balanceStartDate: "balance_start_date",
+  balanceStartTaxCents: "balance_start_tax_cents",
+  balanceStartRegularCents: "balance_start_regular_cents",
+  balanceStartSpendingCents: "balance_start_spending_cents",
   weeklyApplicationsGoal: "weekly_applications_goal",
   weeklyJobhuntHoursGoal: "weekly_jobhunt_hours_goal",
   sheetTarget: "sheet_target",
@@ -71,10 +72,10 @@ export async function getSettings(db: DB): Promise<AppSettings> {
     savingsMax: num("savingsMax", 0.8),
     savingsPlan: num("savingsPlan", 0.75),
     taxFloor: num("taxFloor", 0.25),
-    balanceEarnedCents: num("balanceEarnedCents", 0),
-    balanceTaxCents: num("balanceTaxCents", 0),
-    balanceSavingsCents: num("balanceSavingsCents", 0),
-    balanceSpendingCents: num("balanceSpendingCents", 0),
+    balanceStartDate: str("balanceStartDate"),
+    balanceStartTaxCents: num("balanceStartTaxCents", 0),
+    balanceStartRegularCents: num("balanceStartRegularCents", 0),
+    balanceStartSpendingCents: num("balanceStartSpendingCents", 0),
     weeklyApplicationsGoal: num("weeklyApplicationsGoal", 5),
     weeklyJobhuntHoursGoal: num("weeklyJobhuntHoursGoal", 4),
     sheetTarget: str("sheetTarget", "sandbox") === "google" ? "google" : "sandbox",
@@ -102,10 +103,10 @@ export const settingsSchema = z
     savingsMax: z.number().min(0).max(1),
     savingsPlan: z.number().min(0).max(1),
     taxFloor: z.number().min(0).max(0.6),
-    balanceEarnedCents: z.number().int().min(-100_000_000_00).max(100_000_000_00),
-    balanceTaxCents: z.number().int().min(-100_000_000_00).max(100_000_000_00),
-    balanceSavingsCents: z.number().int().min(-100_000_000_00).max(100_000_000_00),
-    balanceSpendingCents: z.number().int().min(-100_000_000_00).max(100_000_000_00),
+    balanceStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")),
+    balanceStartTaxCents: z.number().int().min(-100_000_000_00).max(100_000_000_00),
+    balanceStartRegularCents: z.number().int().min(-100_000_000_00).max(100_000_000_00),
+    balanceStartSpendingCents: z.number().int().min(-100_000_000_00).max(100_000_000_00),
     weeklyApplicationsGoal: z.number().int().min(0).max(200),
     weeklyJobhuntHoursGoal: z.number().min(0).max(80),
     sheetTarget: z.enum(["sandbox", "google"]),

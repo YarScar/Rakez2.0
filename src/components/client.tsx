@@ -174,13 +174,12 @@ export function DayToggle({ day, ids }: { day: string; ids: number[] }) {
 
 /**
  * A stat card you can double-click to edit. The big number itself turns into an input, in the
- * same spot and font. What you type becomes the new total; Nook stores the difference from what
- * it tracked, so the card keeps updating as new income and spending come in.
+ * same spot and font. What you type is what you have right now; Nook keeps the balance moving
+ * from there as you add income and spending.
  */
 export function EditableStat({
   label,
   totalCents,
-  trackedCents,
   hint,
   tone,
   field,
@@ -188,19 +187,15 @@ export function EditableStat({
   back,
 }: {
   label: string;
-  /** What the card shows now: tracked + adjustment. */
   totalCents: number;
-  /** What Nook tracked on its own, before any hand edit. */
-  trackedCents: number;
   hint?: ReactNode;
   tone?: Tone;
-  field: "earned" | "tax" | "savings" | "spending";
+  field: "tax" | "regular" | "spending";
   action: (fd: FormData) => void | Promise<void>;
   back: string;
 }) {
   const [editing, setEditing] = useState(false);
-  const adjust = totalCents - trackedCents;
-  const money = (c: number) => (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+  const money = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
   return (
     <Card
       tone={tone}
@@ -213,13 +208,12 @@ export function EditableStat({
         <form action={action} onSubmit={() => setTimeout(() => setEditing(false), 600)} className="stat-edit">
           <input type="hidden" name="back" value={back} />
           <input type="hidden" name="field" value={field} />
-          <input type="hidden" name="tracked" value={trackedCents} />
           <b className="num">
             $
             <input
               name="amount"
               inputMode="decimal"
-              aria-label={`${label} total in dollars`}
+              aria-label={`${label} in dollars`}
               defaultValue={(totalCents / 100).toFixed(2)}
               autoFocus
               onFocus={(e) => e.currentTarget.select()}
@@ -234,7 +228,6 @@ export function EditableStat({
         <b className="num">{money(totalCents)}</b>
       )}
       {hint ? <small>{hint}</small> : null}
-      {adjust !== 0 ? <small className="stat-extra">includes {adjust > 0 ? "+" : "−"}{money(Math.abs(adjust))} you added</small> : null}
       <small className="edit-hint">{editing ? "↵ save · esc cancel" : "✎ double-click to edit"}</small>
     </Card>
   );
