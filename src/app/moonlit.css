@@ -361,3 +361,11 @@ input::placeholder, textarea::placeholder { color: rgb(46 17 70 / .55); }
 
 /* stat cards: the big number was sun-yellow, which vanished on the yellow cards */
 .card.stat[data-tone="butter"] b, .card.stat[data-tone="peach"] b { color: var(--ink); }
+
+/* editable stat cards (double-click to edit) */
+.card.stat.editable { cursor: pointer; }
+.card.stat .edit-hint { display: block; margin-top: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: .72rem; opacity: .55; cursor: pointer; text-align: left; }
+.card.stat.editable:hover .edit-hint, .card.stat .edit-hint:focus-visible { opacity: .95; }
+.card.stat .stat-extra { margin-top: 2px; font-weight: 700; }
+.card.stat .stat-edit { display: grid; gap: 8px; margin-top: 4px; cursor: default; }
+.card.stat .stat-edit .field span { text-transform: none; letter-spacing: 0; font-size: .8rem; }

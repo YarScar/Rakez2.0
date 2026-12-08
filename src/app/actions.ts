@@ -330,14 +330,17 @@ export async function syncBlockToGoogleAction(fd: FormData) {
 
 /* ------------------------------ settings ------------------------------ */
 
-export async function saveBalancesAction(fd: FormData) {
-  return act(back(fd, "/money"), async () =>
-    updateSettings(await getDb(), {
-      balanceTaxCents: optMoney(fd, "balanceTax") ?? 0,
-      balanceSavingsCents: optMoney(fd, "balanceSavings") ?? 0,
-      balanceSpendingCents: optMoney(fd, "balanceSpending") ?? 0,
-    }),
-  "Balances saved 🐷");
+const BALANCE_FIELDS = {
+  earned: "balanceEarnedCents",
+  tax: "balanceTaxCents",
+  savings: "balanceSavingsCents",
+  spending: "balanceSpendingCents",
+} as const;
+
+export async function saveBalanceAction(fd: FormData) {
+  const key = BALANCE_FIELDS[str(fd, "field") as keyof typeof BALANCE_FIELDS];
+  if (!key) throw new UserError("Unknown card");
+  return act(back(fd, "/money"), async () => updateSettings(await getDb(), { [key]: optMoney(fd, "amount") ?? 0 }), "Saved 🐷");
 }
 
 export async function saveSettingsAction(fd: FormData) {

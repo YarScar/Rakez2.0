@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Icon, type IconName } from "./Icons";
 import { withIcons } from "@/components/Sticker";
+import { Card, type Tone } from "./ui";
 
 const NAV: { href: string; label: string; ico: IconName }[] = [
   { href: "/", label: "Today", ico: "sun" },
@@ -168,5 +169,76 @@ export function DayToggle({ day, ids }: { day: string; ids: number[] }) {
       />
       {day}
     </label>
+  );
+}
+
+/**
+ * A stat card you can double-click to edit. The number you type is an amount carried over from
+ * before Nook (or a manual adjustment) that is added on top of what Nook has tracked.
+ */
+export function EditableStat({
+  label,
+  value,
+  hint,
+  tone,
+  field,
+  adjustCents,
+  action,
+  back,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: Tone;
+  field: "earned" | "tax" | "savings" | "spending";
+  adjustCents: number;
+  action: (fd: FormData) => void | Promise<void>;
+  back: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const dollars = (adjustCents / 100).toFixed(2);
+  return (
+    <Card
+      tone={tone}
+      className={`stat editable${editing ? " editing" : ""}`}
+      onDoubleClick={() => setEditing(true)}
+      title={editing ? undefined : "Double-click to edit"}
+    >
+      <span>{label}</span>
+      {editing ? (
+        <form action={action} onSubmit={() => setTimeout(() => setEditing(false), 600)} className="stat-edit">
+          <input type="hidden" name="back" value={back} />
+          <input type="hidden" name="field" value={field} />
+          <label className="field">
+            <span>Saved before Nook / adjustment $</span>
+            <input
+              name="amount"
+              inputMode="decimal"
+              defaultValue={dollars}
+              autoFocus
+              onFocus={(e) => e.currentTarget.select()}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setEditing(false);
+              }}
+            />
+          </label>
+          <div className="row">
+            <SubmitButton className="btn sm pink">Save</SubmitButton>
+            <button type="button" className="btn sm ghost" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <b className="num">{value}</b>
+          {hint ? <small>{hint}</small> : null}
+          {adjustCents !== 0 ? <small className="stat-extra">includes ${dollars} you added</small> : null}
+          <button type="button" className="edit-hint" onClick={() => setEditing(true)} aria-label={`Edit ${label}`}>
+            ✎ double-click to edit
+          </button>
+        </>
+      )}
+    </Card>
   );
 }

@@ -78,8 +78,9 @@ describe("income and taxes", () => {
 
   it("stores hand-edited balances and rejects negatives", async () => {
     expect((await getSettings(db)).balanceSavingsCents).toBe(0);
-    await updateSettings(db, { balanceTaxCents: $(1200), balanceSavingsCents: $(5400.5), balanceSpendingCents: $(80) });
+    await updateSettings(db, { balanceEarnedCents: $(300), balanceTaxCents: $(1200), balanceSavingsCents: $(5400.5), balanceSpendingCents: $(80) });
     const s = await getSettings(db);
+    expect(s.balanceEarnedCents).toBe($(300));
     expect([s.balanceTaxCents, s.balanceSavingsCents, s.balanceSpendingCents]).toEqual([$(1200), $(5400.5), $(80)]);
     await expect(updateSettings(db, { balanceTaxCents: -1 })).rejects.toThrow();
   });

@@ -3,13 +3,13 @@ import { getDb } from "@/lib/db/client";
 import { addDays, formatShortDate, monthBounds, monthLabel, monthOf } from "@/lib/domain/dates";
 import { formatPct, formatUSD, formatUSDWhole } from "@/lib/domain/money";
 import { estimatedPaymentSchedule, nextQuarterDue } from "@/lib/domain/tax";
-import { SubmitButton } from "@/components/client";
-import { Card, Empty, PageHead, Pill, RangeBar, Stat, Toast } from "@/components/ui";
+import { EditableStat, SubmitButton } from "@/components/client";
+import { Card, Empty, PageHead, Pill, RangeBar, Toast } from "@/components/ui";
 import { listIncome, monthSummary, yearToDate } from "@/lib/services/money";
 import { getSettings, today as todayFor } from "@/lib/services/settings";
 import { listWorkspaces } from "@/lib/services/workspaces";
 import { one, type Search } from "@/lib/web";
-import { addIncomeAction, deleteIncomeAction, saveBalancesAction } from "../actions";
+import { addIncomeAction, deleteIncomeAction, saveBalanceAction } from "../actions";
 import { Sticker, withIcons } from "@/components/Sticker";
 
 export const dynamic = "force-dynamic";
@@ -50,28 +50,11 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       </PageHead>
 
       <div className="grid cols-4" style={{ marginBottom: 24 }}>
-        <Stat label="Earned" value={formatUSD(m.earnings)} hint={`${formatUSD(m.gross1099)} self-employed · ${formatUSD(m.w2Net)} W-2 take-home`} tone="pink" />
-        <Stat label="Tax set-aside" value={formatUSD(m.taxSetAside)} hint={`~${formatPct(m.setAsideRate)} of self-employed income`} tone="peach" />
-        <Stat label="Savings beyond taxes" value={formatUSD(Math.max(0, m.split.freeSavings))} hint={`of ${formatUSD(m.split.savingsTarget)} savings target`} tone="mint" />
-        <Stat label="Spending budget" value={`${formatUSDWhole(m.split.spendingBudgetMin)}–${formatUSDWhole(m.split.spendingBudgetMax)}`} hint={`${formatUSD(m.spent)} spent · ${m.split.remainingToSpend >= 0 ? `${formatUSD(m.split.remainingToSpend)} left of your plan` : `${formatUSD(-m.split.remainingToSpend)} over your plan`}`} tone="butter" />
+        <EditableStat label="Earned" field="earned" adjustCents={settings.balanceEarnedCents} action={saveBalanceAction} back={here} value={formatUSD(m.earnings + settings.balanceEarnedCents)} hint={`${formatUSD(m.gross1099)} self-employed · ${formatUSD(m.w2Net)} W-2 take-home`} tone="pink" />
+        <EditableStat label="Tax set-aside" field="tax" adjustCents={settings.balanceTaxCents} action={saveBalanceAction} back={here} value={formatUSD(m.taxSetAside + settings.balanceTaxCents)} hint={`~${formatPct(m.setAsideRate)} of self-employed income`} tone="peach" />
+        <EditableStat label="Savings beyond taxes" field="savings" adjustCents={settings.balanceSavingsCents} action={saveBalanceAction} back={here} value={formatUSD(Math.max(0, m.split.freeSavings) + settings.balanceSavingsCents)} hint={`of ${formatUSD(m.split.savingsTarget)} savings target`} tone="mint" />
+        <EditableStat label="Spending budget" field="spending" adjustCents={settings.balanceSpendingCents} action={saveBalanceAction} back={here} value={`${formatUSDWhole(m.split.spendingBudgetMin)}–${formatUSDWhole(m.split.spendingBudgetMax)}`} hint={`${formatUSD(m.spent)} spent · ${m.split.remainingToSpend >= 0 ? `${formatUSD(m.split.remainingToSpend)} left of your plan` : `${formatUSD(-m.split.remainingToSpend)} over your plan`}`} tone="butter" />
       </div>
-
-      <Card tone="mint" style={{ marginBottom: 24 }}>
-        <h2>My balances</h2>
-        <p className="tiny muted">What you have saved in total, including money from before you started using Nook. Update these whenever your real balances change.</p>
-        <form action={saveBalancesAction} className="form">
-          <input type="hidden" name="back" value={here} />
-          <div className="fields">
-            <label className="field"><span>Tax savings $</span><input name="balanceTax" inputMode="decimal" defaultValue={(settings.balanceTaxCents / 100).toFixed(2)} /></label>
-            <label className="field"><span>Savings $</span><input name="balanceSavings" inputMode="decimal" defaultValue={(settings.balanceSavingsCents / 100).toFixed(2)} /></label>
-            <label className="field"><span>Spending money $</span><input name="balanceSpending" inputMode="decimal" defaultValue={(settings.balanceSpendingCents / 100).toFixed(2)} /></label>
-          </div>
-          <div className="row">
-            <SubmitButton className="btn pink">Save balances</SubmitButton>
-            <Pill tone="butter">total {formatUSD(settings.balanceTaxCents + settings.balanceSavingsCents + settings.balanceSpendingCents)}</Pill>
-          </div>
-        </form>
-      </Card>
 
       <Card tone="lav" style={{ marginBottom: 24 }}>
         <h2>Where this month&apos;s money goes</h2>

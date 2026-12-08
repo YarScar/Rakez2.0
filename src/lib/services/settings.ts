@@ -15,6 +15,7 @@ export interface AppSettings {
   /** Never suggest setting aside less than this share of self-employed income (0.25 = 25%). */
   taxFloor: number;
   /** What the user has saved so far, in cents. Edited by hand on the Money page. */
+  balanceEarnedCents: number;
   balanceTaxCents: number;
   balanceSavingsCents: number;
   balanceSpendingCents: number;
@@ -36,6 +37,7 @@ const KEYS = {
   savingsMax: "savings_max",
   savingsPlan: "savings_plan",
   taxFloor: "tax_floor",
+  balanceEarnedCents: "balance_earned_cents",
   balanceTaxCents: "balance_tax_cents",
   balanceSavingsCents: "balance_savings_cents",
   balanceSpendingCents: "balance_spending_cents",
@@ -69,6 +71,7 @@ export async function getSettings(db: DB): Promise<AppSettings> {
     savingsMax: num("savingsMax", 0.8),
     savingsPlan: num("savingsPlan", 0.75),
     taxFloor: num("taxFloor", 0.25),
+    balanceEarnedCents: num("balanceEarnedCents", 0),
     balanceTaxCents: num("balanceTaxCents", 0),
     balanceSavingsCents: num("balanceSavingsCents", 0),
     balanceSpendingCents: num("balanceSpendingCents", 0),
@@ -99,6 +102,7 @@ export const settingsSchema = z
     savingsMax: z.number().min(0).max(1),
     savingsPlan: z.number().min(0).max(1),
     taxFloor: z.number().min(0).max(0.6),
+    balanceEarnedCents: z.number().int().min(0).max(100_000_000_00),
     balanceTaxCents: z.number().int().min(0).max(100_000_000_00),
     balanceSavingsCents: z.number().int().min(0).max(100_000_000_00),
     balanceSpendingCents: z.number().int().min(0).max(100_000_000_00),
