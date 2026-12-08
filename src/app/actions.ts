@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db/client";
 import { isStage } from "@/lib/domain/jobhunt";
 import { createCalendarEvent, deleteCalendarEvent, disconnect, getSheetsClient } from "@/lib/integrations/google";
@@ -21,10 +22,10 @@ import {
 import { addIncome, addTaxPayment, addTransaction, deleteIncome, deleteTaxPayment, deleteTransaction, resetMoney, setBalance, setMonthlyIncome } from "@/lib/services/money";
 import { getSettings, today, updateSettings } from "@/lib/services/settings";
 import { confirmPush } from "@/lib/services/sync";
-import { createTask, deleteTask, setTaskStatus, type TaskStatus } from "@/lib/services/tasks";
+import { createTask, deleteTask, setTaskStatus, updateTask, type TaskStatus } from "@/lib/services/tasks";
 import { addEntry, deleteEntry, startTimer, stopTimer, updateEntry } from "@/lib/services/time";
 import { createProject, updateProject, updateWorkspace } from "@/lib/services/workspaces";
-import { UserError, date, duration, idList, int, money, optDate, optInt, optMoney, optStr, str } from "@/lib/web";
+import { UserError, date, duration, friendlyError, idList, int, money, optDate, optInt, optMoney, optStr, str } from "@/lib/web";
 import { act } from "./act";
 
 /** Only allow redirects back to a path inside this app. */
@@ -51,6 +52,35 @@ export async function addTaskAction(fd: FormData) {
 export async function setTaskStatusAction(fd: FormData) {
   const status = str(fd, "status") as TaskStatus;
   return act(back(fd, "/tasks"), async () => setTaskStatus(await getDb(), int(fd, "id"), status), status === "done" ? "Done! Nice work 🎉" : "Moved");
+}
+
+/** Save everything about a task from the edit pop-up (including moving it to another workspace or status). */
+export async function updateTaskAction(fd: FormData) {
+  const status = str(fd, "status");
+  return act(back(fd, "/tasks"), async () => {
+    const db = await getDb();
+    const id = int(fd, "id");
+    const updated = await updateTask(db, id, {
+      workspaceId: int(fd, "workspaceId"),
+      projectId: optInt(fd, "projectId"),
+      title: str(fd, "title"),
+      notes: str(fd, "notes"),
+      priority: int(fd, "priority") as 1 | 2 | 3,
+      dueDate: optDate(fd, "dueDate"),
+    });
+    if (status && status !== updated.status) await setTaskStatus(db, id, status as TaskStatus);
+  }, "Saved ✏️");
+}
+
+/** Called when a card is dragged to another column. Returns instead of redirecting so the board doesn't reload. */
+export async function moveTaskAction(id: number, status: TaskStatus): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await setTaskStatus(await getDb(), id, status);
+  } catch (err) {
+    return { ok: false, error: friendlyError(err) };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 export async function deleteTaskAction(fd: FormData) {

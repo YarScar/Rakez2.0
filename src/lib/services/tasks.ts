@@ -111,11 +111,22 @@ export async function setTaskStatus(db: DB, id: number, status: TaskStatus): Pro
   return (await getTask(db, id))!;
 }
 
-export const taskPatchSchema = taskSchema.omit({ workspaceId: true }).partial();
+export const taskPatchSchema = taskSchema.partial();
 
 export async function updateTask(db: DB, id: number, patch: unknown): Promise<Task> {
   const p = taskPatchSchema.parse(patch);
+  const current = await getTask(db, id);
+  if (!current) throw new Error("Task not found");
+  // A project only makes sense inside its own workspace.
+  const workspaceId = p.workspaceId ?? current.workspaceId;
+  const projectId = p.projectId === undefined ? (p.workspaceId !== undefined && p.workspaceId !== current.workspaceId ? null : current.projectId) : p.projectId;
+  if (projectId !== null) {
+    const proj = (await db.prepare("SELECT workspace_id FROM projects WHERE id = ?").get(projectId)) as { workspace_id: number } | undefined;
+    if (!proj || proj.workspace_id !== workspaceId) throw new Error("That project belongs to a different workspace");
+  }
+  if (p.workspaceId !== undefined) p.projectId = projectId;
   const map: Record<string, string> = {
+    workspaceId: "workspace_id",
     projectId: "project_id",
     title: "title",
     notes: "notes",

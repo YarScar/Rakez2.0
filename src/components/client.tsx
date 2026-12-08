@@ -342,11 +342,13 @@ export function ThemedSelect({
   label,
   options,
   defaultValue,
+  onChange,
 }: {
   name: string;
   label: string;
   options: { value: string; label: string }[];
   defaultValue?: string;
+  onChange?: (value: string) => void;
 }) {
   const [value, setValue] = useState(defaultValue ?? options[0]?.value ?? "");
   const { open, setOpen, ref } = usePopover();
@@ -370,6 +372,7 @@ export function ThemedSelect({
               className="pick-opt"
               onClick={() => {
                 setValue(o.value);
+                onChange?.(o.value);
                 setOpen(false);
               }}
             >

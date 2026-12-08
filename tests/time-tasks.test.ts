@@ -130,6 +130,32 @@ describe("tasks", () => {
     await expect(updateTask(db, 9999, { title: "x" })).rejects.toThrow(/not found/);
   });
 
+  it("edits a task: notes, date, priority, and moving it to another workspace", async () => {
+    const inc = await ws(db, "inc");
+    const hunt = await ws(db, "jobhunt");
+    const t = await createTask(db, { workspaceId: inc.id, title: "Send thank you", dueDate: "2026-12-08" });
+
+    const edited = await updateTask(db, t.id, { notes: "after the interview", dueDate: "2026-12-10", priority: 1 });
+    expect([edited.notes, edited.dueDate, edited.priority]).toEqual(["after the interview", "2026-12-10", 1]);
+    expect((await updateTask(db, t.id, { dueDate: null })).dueDate).toBeNull(); // clearing the date
+
+    // Wrong label: move it to the right workspace.
+    const moved = await updateTask(db, t.id, { workspaceId: hunt.id });
+    expect(moved.workspaceId).toBe(hunt.id);
+    expect(moved.title).toBe("Send thank you"); // everything else is kept
+  });
+
+  it("keeps a task's project inside its workspace", async () => {
+    const inc = await ws(db, "inc");
+    const hunt = await ws(db, "jobhunt");
+    const p = (await listProjects(db, { includeDone: true })).find((x) => x.workspaceId === inc.id)!;
+    const t = await createTask(db, { workspaceId: inc.id, projectId: p.id, title: "Project task" });
+    // Moving to another workspace drops the old project instead of leaving a mismatch.
+    expect((await updateTask(db, t.id, { workspaceId: hunt.id })).projectId).toBeNull();
+    // A project from a different workspace is refused.
+    await expect(updateTask(db, t.id, { projectId: p.id })).rejects.toThrow(/different workspace/);
+  });
+
   it("orders by due date then priority", async () => {
     const w = (await ws(db, "inc")).id;
     await createTask(db, { workspaceId: w, title: "no date" });

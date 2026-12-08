@@ -419,3 +419,18 @@ div.field.pick > span { padding-left: 4px; }
 .fields > .field.pick .pick-trigger { min-width: 0; }
 /* cards in a column keep their own height instead of stretching to match the neighbouring column */
 .grid.side-by > .stack { align-content: start; }
+
+/* task board: velcro drag, editor pop-up */
+.appcard[data-draggable] { cursor: grab; user-select: none; }
+.appcard[data-draggable]:focus-visible { outline: 3px solid #ffd45e; outline-offset: 3px; }
+.appcard.dragging { cursor: grabbing; position: relative; z-index: 60; pointer-events: none; transition: none; rotate: 3deg; scale: 1.05; box-shadow: 10px 12px 0 #14051f; animation: peel .22s ease-out; }
+.appcard.snap { transition: transform .4s cubic-bezier(.34, 1.56, .64, 1), rotate .4s cubic-bezier(.34, 1.56, .64, 1), scale .4s cubic-bezier(.34, 1.56, .64, 1); }
+.appcard.stuck { animation: stick .55s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes peel { 0% { rotate: 0deg; scale: 1; } 40% { rotate: -6deg; scale: 1.09; } 100% { rotate: 3deg; scale: 1.05; } }
+@keyframes stick { 0% { rotate: -4deg; scale: 1.1; } 55% { rotate: 1.5deg; scale: .96; } 100% { rotate: 0deg; scale: 1; } }
+.lane { transition: background .15s, outline-color .15s; }
+.lane.drop-target { outline: 4px dashed #ffd45e; outline-offset: 5px; background: rgb(255 212 94 / .4) !important; }
+.board-problem { background: #ffd1e8; color: #2e1146; border: 3px solid #2e1146; border-radius: 16px; padding: 8px 14px; font-weight: 700; margin: 0 0 12px; }
+.task-editor-back { position: fixed; inset: 0; z-index: 100; background: rgb(20 5 31 / .62); display: grid; place-items: start center; padding: 6vh 16px; overflow-y: auto; }
+.task-editor { width: min(640px, 100%); box-sizing: border-box; }
+.task-editor-danger { margin-top: 14px; align-items: center; }
