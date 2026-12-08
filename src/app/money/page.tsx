@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getDb } from "@/lib/db/client";
 import { addDays, formatShortDate, monthBounds, monthLabel, monthOf } from "@/lib/domain/dates";
 import { formatPct, formatUSD, formatUSDWhole } from "@/lib/domain/money";
-import { nextQuarterDue } from "@/lib/domain/tax";
+import { estimatedPaymentSchedule, nextQuarterDue } from "@/lib/domain/tax";
 import { EditableStat, MonthPicker, SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, Empty, PageHead, Pill, RangeBar, Stat, Toast } from "@/components/ui";
 import { getBalances, listIncome, monthSummary, taxOwed, yearToDate } from "@/lib/services/money";
@@ -155,6 +155,21 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
               <li>Reimbursements (like travel) aren&apos;t income, so don&apos;t add them.</li>
             </ul>
             <p className="tiny"><b>An estimate, not tax advice.</b> A one-time chat with a CPA can lock in your exact numbers.</p>
+          </Card>
+
+          <Card tone="sky">
+            <h2>Estimated payments</h2>
+            <p className="tiny muted">If you paid in four equal parts, each would be about <b>{formatUSD(Math.round(tp.netOwed / 4))}</b>. Nothing is recorded as paid, so the full <b>{formatUSD(tp.netOwed)}</b> is still due.</p>
+            <ul className="list">
+              {estimatedPaymentSchedule(year).map((q) => (
+                <li className="item" key={q.label}>
+                  <div className="grow"><b>{q.label} · due {formatShortDate(q.due)}, {q.due.slice(0, 4)}</b><small>covers {q.covers}</small></div>
+                  {nextDue?.label === q.label ? <Pill tone="pink">next up</Pill> : q.due < today ? <Pill tone="butter">date passed</Pill> : null}
+                  <b className="num">{formatUSD(Math.round(tp.netOwed / 4))}</b>
+                </li>
+              ))}
+            </ul>
+            <p className="tiny muted">Dates passed for earlier quarters, so the sooner you pay the unpaid amount, the less a late-payment charge could add. The IRS uses these dates for the federal part; check with a CPA how to handle the ones already past.</p>
           </Card>
         </div>
 
