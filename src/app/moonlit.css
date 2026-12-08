@@ -417,3 +417,5 @@ div.field.pick > span { padding-left: 4px; }
 .taxpic table small { display: block; }
 .fields > .field { min-width: 0; }
 .fields > .field.pick .pick-trigger { min-width: 0; }
+/* cards in a column keep their own height instead of stretching to match the neighbouring column */
+.grid.side-by > .stack { align-content: start; }

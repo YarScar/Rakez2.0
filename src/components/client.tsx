@@ -284,7 +284,7 @@ export function MonthPicker({ name, defaultValue, label = "Month" }: { name: str
         }}
       >
         <span className="pick-value">
-          {MONTH_NAMES[monthIndex]} {y}
+          {MONTH_NAMES[monthIndex]?.slice(0, 3)} {y}
         </span>
         <Chevron />
       </button>

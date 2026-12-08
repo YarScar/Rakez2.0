@@ -205,7 +205,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
               <div className="fields">
                 <ThemedSelect name="workspaceId" label="Job" options={jobOptions} />
                 <MonthPicker name="month" defaultValue={month} />
-                <label className="field"><span>Total earned $</span><input name="gross" inputMode="decimal" required placeholder="2636.00" /></label>
+                <label className="field" style={{ gridColumn: "1 / -1" }}><span>Total earned $</span><input name="gross" inputMode="decimal" required placeholder="2636.00" /></label>
                 <label className="field"><span>All taxes withheld $ (W-2)</span><input name="withheld" inputMode="decimal" placeholder="0" /></label>
                 <label className="field"><span>Federal part $</span><input name="federal" inputMode="decimal" placeholder="0" /></label>
               </div>
@@ -219,7 +219,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
               <input type="hidden" name="back" value={here} />
               <div className="fields">
                 <ThemedSelect name="workspaceId" label="From" options={jobOptions} />
-                <ThemedSelect name="kind" label="Type" options={[{ value: "1099", label: "Self-employed (1099)" }, { value: "w2", label: "W-2 paycheck" }]} />
+                <ThemedSelect name="kind" label="Type" options={[{ value: "1099", label: "Self-employed" }, { value: "w2", label: "W-2 paycheck" }]} />
                 <label className="field"><span>Date received</span><input type="date" name="receivedOn" defaultValue={today} required /></label>
                 <label className="field"><span>Gross $</span><input name="gross" inputMode="decimal" required placeholder="2636.00" /></label>
                 <label className="field"><span>All taxes withheld $ (W-2)</span><input name="withheld" inputMode="decimal" placeholder="0" /></label>
