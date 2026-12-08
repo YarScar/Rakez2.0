@@ -372,3 +372,34 @@ input::placeholder, textarea::placeholder { color: rgb(46 17 70 / .55); }
 .card.stat .stat-edit b { display: block; margin: 0; white-space: nowrap; }
 /* the input has no border, padding or extra height, so entering edit mode moves nothing; the dashed underline is a background */
 .main .card.stat .stat-edit b input { display: inline-block; vertical-align: baseline; width: calc(100% - .6em); min-width: 0; height: 1.1em; font: inherit; line-height: inherit; color: inherit; background: repeating-linear-gradient(90deg, currentColor 0 7px, transparent 7px 12px) left bottom / 100% 3px no-repeat; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin: 0; outline: none; letter-spacing: inherit; }
+
+/* themed pickers (month and dropdown): no browser popups, same chunky look as the cards */
+.field.pick { position: relative; }
+.pick-trigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; box-sizing: border-box; text-align: left; font: inherit; font-weight: 600; cursor: pointer;
+  color: var(--ink, #2e1146); background: color-mix(in srgb, var(--ink, #2e1146) 12%, transparent); border: 2px solid var(--ink, #2e1146); border-radius: 16px; padding: 12px 14px; min-height: 48px; }
+.pick-trigger:hover { background: color-mix(in srgb, var(--ink, #2e1146) 20%, transparent); }
+.pick-trigger[aria-expanded="true"] { box-shadow: 0 0 0 3px #ffd45e; }
+.pick-trigger:focus-visible { outline: 3px solid #ffd45e; outline-offset: 2px; }
+.pick-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-chevron { flex: 0 0 auto; opacity: .85; }
+.pick-trigger[aria-expanded="true"] .pick-chevron { transform: rotate(180deg); }
+.pick-pop { position: absolute; z-index: 40; top: calc(100% + 8px); right: 0; min-width: 260px; box-sizing: border-box; padding: 16px;
+  background: #2e1146; color: #ffd1e8; border: 3px solid #14051f; border-radius: 22px; box-shadow: 6px 6px 0 #14051f;
+  outline: 2px dashed rgb(255 209 232 / .45); outline-offset: -9px; }
+.pick-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.pick-head b { font-family: var(--font-display); font-size: 1.5rem; color: #ffd45e; letter-spacing: .02em; }
+.pick-step { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #ffd1e8; background: transparent; color: #ffd1e8; font-size: 1.4rem; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.pick-step:hover, .pick-step:focus-visible { background: #f06bb4; border-color: #f06bb4; color: #2e1146; outline: none; }
+.pick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pick-list { min-width: 100%; display: grid; gap: 6px; padding: 12px; right: auto; left: 0; max-height: 320px; overflow-y: auto; }
+.pick-opt { font: inherit; font-weight: 800; text-align: center; padding: 10px 12px; border-radius: 14px; border: 2px solid transparent; background: rgb(255 209 232 / .1); color: #ffd1e8; cursor: pointer; }
+.pick-list .pick-opt { text-align: left; }
+.pick-opt:hover, .pick-opt:focus-visible { background: #f06bb4; color: #2e1146; outline: none; }
+.pick-opt[aria-pressed="true"], .pick-opt[aria-selected="true"] { background: #ffd45e; color: #2e1146; border-color: #14051f; box-shadow: 0 3px 0 #14051f; }
+
+/* the pickers are divs, so give them the same label styling as label.field and keep the trigger in the body font */
+div.field.pick { display: grid; gap: 4px; font-family: var(--font-hand); font-size: 1.12rem; font-weight: 600; color: var(--ink-soft); }
+div.field.pick > span { padding-left: 4px; }
+.pick-trigger { font-family: var(--font-body); font-size: 1rem; }
+.pick-pop, .pick-pop button { font-family: var(--font-body); }
+.pick-pop { font-size: 1rem; }

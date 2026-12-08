@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { addDays, formatShortDate, monthBounds, monthLabel, monthOf } from "@/lib/domain/dates";
 import { formatPct, formatUSD, formatUSDWhole } from "@/lib/domain/money";
 import { estimatedPaymentSchedule, nextQuarterDue } from "@/lib/domain/tax";
-import { EditableStat, MonthSelect, SubmitButton } from "@/components/client";
+import { EditableStat, MonthPicker, SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, Empty, PageHead, Pill, RangeBar, Stat, Toast } from "@/components/ui";
 import { getBalances, listIncome, monthSummary, yearToDate } from "@/lib/services/money";
 import { today as todayFor } from "@/lib/services/settings";
@@ -30,6 +30,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const y = await yearToDate(db, year, today);
   const income = await listIncome(db, start, end);
   const workspaces = (await listWorkspaces(db)).filter((w) => w.incomeType !== "none");
+  const jobOptions = workspaces.map((w) => ({ value: String(w.id), label: w.name }));
   const wsById = new Map(workspaces.map((w) => [w.id, w]));
   const nextDue = nextQuarterDue(today, year);
   const e = y.estimate;
@@ -130,10 +131,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
             <form action={saveMonthlyIncomeAction} className="form">
               <input type="hidden" name="back" value={here} />
               <div className="fields">
-                <label className="field"><span>Job</span>
-                  <select name="workspaceId">{workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
-                </label>
-                <MonthSelect name="month" defaultValue={month} />
+                <ThemedSelect name="workspaceId" label="Job" options={jobOptions} />
+                <MonthPicker name="month" defaultValue={month} />
                 <label className="field"><span>Total earned $</span><input name="gross" inputMode="decimal" required placeholder="2636.00" /></label>
                 <label className="field"><span>Withheld $ (W-2 jobs only)</span><input name="withheld" inputMode="decimal" placeholder="0" /></label>
               </div>
@@ -146,12 +145,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
             <form action={addIncomeAction} className="form">
               <input type="hidden" name="back" value={here} />
               <div className="fields">
-                <label className="field"><span>From</span>
-                  <select name="workspaceId">{workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
-                </label>
-                <label className="field"><span>Type</span>
-                  <select name="kind"><option value="1099">Self-employed (1099)</option><option value="w2">W-2 paycheck</option></select>
-                </label>
+                <ThemedSelect name="workspaceId" label="From" options={jobOptions} />
+                <ThemedSelect name="kind" label="Type" options={[{ value: "1099", label: "Self-employed (1099)" }, { value: "w2", label: "W-2 paycheck" }]} />
                 <label className="field"><span>Date received</span><input type="date" name="receivedOn" defaultValue={today} required /></label>
                 <label className="field"><span>Gross $</span><input name="gross" inputMode="decimal" required placeholder="2636.00" /></label>
                 <label className="field"><span>Withheld $ (W-2)</span><input name="withheld" inputMode="decimal" placeholder="0" /></label>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Icon, type IconName } from "./Icons";
 import { withIcons } from "@/components/Sticker";
@@ -235,33 +235,138 @@ export function EditableStat({
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-/** Month + year as two themed selects (the browser's own month picker is a white popup that ignores the theme). */
-export function MonthSelect({ name, defaultValue, label = "Month" }: { name: string; defaultValue: string; label?: string }) {
-  const [y0, m0] = defaultValue.split("-");
-  const [year, setYear] = useState(y0 ?? String(new Date().getFullYear()));
-  const [month, setMonth] = useState(m0 ?? "01");
-  const base = Number(y0 ?? new Date().getFullYear());
-  const years = Array.from({ length: 9 }, (_, i) => String(base - 7 + i));
+/** Open/close state for a popover: closes on Escape and on any click outside `ref`. */
+function usePopover() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return { open, setOpen, ref };
+}
+
+const Chevron = () => (
+  <svg className="pick-chevron" viewBox="0 0 12 8" width="12" height="8" aria-hidden="true">
+    <path d="M1.5 1.5 6 6l4.500-4.500" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+/** A month picker that matches the theme (the browser's own is a white popup). Submits YYYY-MM under `name`. */
+export function MonthPicker({ name, defaultValue, label = "Month" }: { name: string; defaultValue: string; label?: string }) {
+  const [value, setValue] = useState(defaultValue);
+  const [viewYear, setViewYear] = useState(Number(defaultValue.slice(0, 4)));
+  const { open, setOpen, ref } = usePopover();
+  const [y, m] = value.split("-");
+  const monthIndex = Number(m) - 1;
   return (
-    <div className="field">
+    <div className="field pick" ref={ref}>
       <span>{label}</span>
-      <div className="row" style={{ flexWrap: "nowrap", gap: 8 }}>
-        <select aria-label={`${label}, month`} value={month} onChange={(e) => setMonth(e.target.value)} style={{ flex: "1 1 auto", minWidth: 0 }}>
-          {MONTH_NAMES.map((n, i) => (
-            <option key={n} value={String(i + 1).padStart(2, "0")}>
-              {n}
-            </option>
+      <button
+        type="button"
+        className="pick-trigger"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => {
+          setViewYear(Number(y));
+          setOpen(!open);
+        }}
+      >
+        <span className="pick-value">
+          {MONTH_NAMES[monthIndex]} {y}
+        </span>
+        <Chevron />
+      </button>
+      <input type="hidden" name={name} value={value} />
+      {open ? (
+        <div className="pick-pop" role="dialog" aria-label={`Choose ${label.toLowerCase()}`}>
+          <div className="pick-head">
+            <button type="button" className="pick-step" aria-label="Previous year" onClick={() => setViewYear(viewYear - 1)}>
+              ‹
+            </button>
+            <b>{viewYear}</b>
+            <button type="button" className="pick-step" aria-label="Next year" onClick={() => setViewYear(viewYear + 1)}>
+              ›
+            </button>
+          </div>
+          <div className="pick-grid">
+            {MONTH_NAMES.map((n, i) => {
+              const v = `${viewYear}-${String(i + 1).padStart(2, "0")}`;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  className="pick-opt"
+                  aria-pressed={v === value}
+                  onClick={() => {
+                    setValue(v);
+                    setOpen(false);
+                  }}
+                >
+                  {n.slice(0, 3)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** A dropdown that matches the theme instead of the browser's grey list. Submits the chosen value under `name`. */
+export function ThemedSelect({
+  name,
+  label,
+  options,
+  defaultValue,
+}: {
+  name: string;
+  label: string;
+  options: { value: string; label: string }[];
+  defaultValue?: string;
+}) {
+  const [value, setValue] = useState(defaultValue ?? options[0]?.value ?? "");
+  const { open, setOpen, ref } = usePopover();
+  const current = options.find((o) => o.value === value);
+  return (
+    <div className="field pick" ref={ref}>
+      <span>{label}</span>
+      <button type="button" className="pick-trigger" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="pick-value">{current?.label ?? "Choose…"}</span>
+        <Chevron />
+      </button>
+      <input type="hidden" name={name} value={value} />
+      {open ? (
+        <div className="pick-pop pick-list" role="listbox" aria-label={label}>
+          {options.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="option"
+              aria-selected={o.value === value}
+              className="pick-opt"
+              onClick={() => {
+                setValue(o.value);
+                setOpen(false);
+              }}
+            >
+              {o.label}
+            </button>
           ))}
-        </select>
-        <select aria-label={`${label}, year`} value={year} onChange={(e) => setYear(e.target.value)} style={{ flex: "0 0 auto" }}>
-          {years.map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-      </div>
-      <input type="hidden" name={name} value={`${year}-${month}`} />
+        </div>
+      ) : null}
     </div>
   );
 }
