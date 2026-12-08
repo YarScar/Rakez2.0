@@ -284,8 +284,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <Card tone="peach" className="stat">
           <span>Tax savings</span>
           <b className="num">{formatUSDWhole(taxBal)}</b>
-          <RangeBar value={taxDue.netOwed ? taxBal / taxDue.netOwed : 1} min={0} max={0} tone={taxBal >= taxDue.netOwed ? "mint" : "danger"} label="Tax savings versus what you owe" />
-          <small>owe {formatUSDWhole(taxDue.netOwed)} for {today.slice(0, 4)} · {taxBal >= taxDue.netOwed ? `${formatUSDWhole(taxBal - taxDue.netOwed)} ahead` : `${formatUSDWhole(taxDue.netOwed - taxBal)} short`}</small>
+          <RangeBar value={taxDue.remaining ? taxBal / taxDue.remaining : 1} min={0} max={0} tone={taxBal >= taxDue.remaining ? "mint" : "danger"} label="Tax savings versus what you owe" />
+          <small>owe {formatUSDWhole(taxDue.remaining)} for {today.slice(0, 4)} · {taxBal >= taxDue.remaining ? `${formatUSDWhole(taxBal - taxDue.remaining)} ahead` : `${formatUSDWhole(taxDue.remaining - taxBal)} short`}</small>
         </Card>
         <Stat label="Savings target" value={formatUSDWhole(money.split.savingsTarget)} hint="70–80% (taxes included)" tone="mint" />
         <Card tone="butter">

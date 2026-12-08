@@ -302,6 +302,38 @@ export async function yearToDate(db: DB, year: number, today: string): Promise<Y
   return { year, monthsElapsed, gross1099, businessExpenses, netProfit, w2Gross, w2Withheld, annualNetProfit, annualW2, estimate, setAsideRate, floorApplied: taxFloor > estimate.setAsideRate };
 }
 
+/* --------------------------- tax payments --------------------------- */
+
+export interface TaxPayment {
+  id: number;
+  paidOn: string;
+  amountCents: number;
+  note: string;
+}
+
+export const taxPaymentSchema = z.object({
+  paidOn: isoDate,
+  amountCents: z.number().int().min(1).max(1_000_000_000),
+  note: z.string().trim().max(200).default(""),
+});
+
+export async function addTaxPayment(db: DB, input: unknown): Promise<TaxPayment> {
+  const p = taxPaymentSchema.parse(input);
+  const info = await db.prepare("INSERT INTO tax_payments (paid_on, amount_cents, note, created_at) VALUES (?,?,?,?)").run(p.paidOn, p.amountCents, p.note, nowIso());
+  return { id: Number(info.lastInsertRowid), paidOn: p.paidOn, amountCents: p.amountCents, note: p.note };
+}
+
+export async function listTaxPayments(db: DB, year: number): Promise<TaxPayment[]> {
+  const rows = (await db
+    .prepare("SELECT id, paid_on, amount_cents, note FROM tax_payments WHERE paid_on BETWEEN ? AND ? ORDER BY paid_on DESC, id DESC")
+    .all(`${year}-01-01`, `${year}-12-31`)) as { id: number; paid_on: string; amount_cents: number; note: string }[];
+  return rows.map((r) => ({ id: r.id, paidOn: r.paid_on, amountCents: r.amount_cents, note: r.note }));
+}
+
+export async function deleteTaxPayment(db: DB, id: number): Promise<void> {
+  await db.prepare("DELETE FROM tax_payments WHERE id = ?").run(id);
+}
+
 export interface TaxOwed {
   year: number;
   /** Income dated on or before this day is counted. */
@@ -319,8 +351,12 @@ export interface TaxOwed {
   federalNet: number;
   /** The federal income tax that withholding already covered. */
   federalCredit: number;
-  /** What is still owed for the year on the self-employed income, after that credit. */
+  /** What the year's self-employed income costs in tax, after that credit. */
   netOwed: number;
+  /** Estimated tax payments you have made for the year. */
+  paid: number;
+  /** netOwed minus what you have paid (never below zero): what is still left to pay. */
+  remaining: number;
   /** Tax before the credit, as a share of self-employed profit. */
   effectiveRate: number;
 }
@@ -344,7 +380,9 @@ export async function taxOwed(db: DB, year: number, asOf = `${year}-12-31`): Pro
   const federalNet = netProfit > 0 ? Math.max(0, estimate.federalTotal - w2FederalWithheld) : 0;
   const federalCredit = netProfit > 0 ? estimate.federalTotal - federalNet : 0;
   const netOwed = estimate.seTax + federalNet + estimate.paTax + estimate.phillyNpt;
-  return { year, asOf: to, gross1099, businessExpenses, netProfit, w2Gross, w2Withheld, w2FederalWithheld, estimate, federalNet, federalCredit, netOwed, effectiveRate: estimate.setAsideRate };
+  const paid = await sum(db, "SELECT SUM(amount_cents) AS v FROM tax_payments WHERE paid_on BETWEEN ? AND ?", from, to);
+  const remaining = Math.max(0, netOwed - paid);
+  return { year, asOf: to, gross1099, businessExpenses, netProfit, w2Gross, w2Withheld, w2FederalWithheld, estimate, federalNet, federalCredit, netOwed, paid, remaining, effectiveRate: estimate.setAsideRate };
 }
 
 export interface MonthSummary {
@@ -408,7 +446,9 @@ async function sinceStart(db: DB, startDate: string, today: string) {
   const now = await taxOwed(db, year);
   const atStart = await taxOwed(db, year, startDate);
   const earnings = gross1099 + w2Net;
-  const tax = now.netOwed - atStart.netOwed;
+  // Paying the IRS takes money out of the tax savings; payments on or before the start day are already in the number you typed.
+  const paidSince = await sum(db, "SELECT SUM(amount_cents) AS v FROM tax_payments WHERE paid_on > ?", startDate);
+  const tax = now.netOwed - atStart.netOwed - paidSince;
   const savingsWhole = Math.round(earnings * s.savingsPlan); // taxes count as savings
   return { tax, regular: savingsWhole - tax, spending: earnings - savingsWhole - spent };
 }
@@ -456,6 +496,7 @@ export async function resetMoney(db: DB, today: string): Promise<{ incomes: numb
   return db.transaction(async () => {
     const incomes = (await db.prepare("DELETE FROM incomes").run()).changes;
     const transactions = (await db.prepare("DELETE FROM transactions").run()).changes;
+    await db.prepare("DELETE FROM tax_payments").run();
     await updateSettings(db, {
       balanceStartDate: today,
       balanceStartTaxCents: 0,

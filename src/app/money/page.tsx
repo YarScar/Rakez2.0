@@ -5,11 +5,11 @@ import { formatPct, formatUSD, formatUSDWhole } from "@/lib/domain/money";
 import { estimatedPaymentSchedule, nextQuarterDue } from "@/lib/domain/tax";
 import { EditableStat, MonthPicker, SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, Empty, PageHead, Pill, RangeBar, Stat, Toast } from "@/components/ui";
-import { getBalances, listIncome, monthSummary, taxOwed, yearToDate } from "@/lib/services/money";
+import { getBalances, listIncome, listTaxPayments, monthSummary, taxOwed, yearToDate } from "@/lib/services/money";
 import { today as todayFor } from "@/lib/services/settings";
 import { listWorkspaces } from "@/lib/services/workspaces";
 import { one, type Search } from "@/lib/web";
-import { addIncomeAction, deleteIncomeAction, saveBalanceAction, saveMonthlyIncomeAction } from "../actions";
+import { addIncomeAction, addTaxPaymentAction, deleteIncomeAction, deleteTaxPaymentAction, saveBalanceAction, saveMonthlyIncomeAction } from "../actions";
 import { Sticker, withIcons } from "@/components/Sticker";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const here = `/money?m=${month}`;
   const bal = await getBalances(db, today);
   const tp = await taxOwed(db, year);
-  const taxGap = bal.taxCents - tp.netOwed;
+  const taxGap = bal.taxCents - tp.remaining;
+  const payments = await listTaxPayments(db, year);
   const taxSegs = [
     { key: "se", label: "Self-employment tax", sub: "Social Security + Medicare on your side income", cents: tp.estimate.seTax, color: "var(--lav)" },
     { key: "fed", label: "Federal income tax", sub: tp.federalCredit > 0 ? `${formatUSD(tp.estimate.federalTotal)} minus ${formatUSD(tp.federalCredit)} your W-2 job already withheld` : "on all your income together", cents: tp.federalNet, color: "var(--pink)" },
@@ -60,7 +61,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
 
       <div className="grid cols-4" style={{ marginBottom: 24 }}>
         <Stat label="Earned" value={formatUSD(m.earnings)} hint={`${formatUSD(m.gross1099)} self-employed · ${formatUSD(m.w2Net)} W-2 take-home`} tone="pink" />
-        <EditableStat label="Tax savings" field="tax" action={saveBalanceAction} back={here} totalCents={bal.taxCents} hint={`${formatUSD(tp.netOwed)} owed for ${year} taxes · ${taxGap >= 0 ? `${formatUSD(taxGap)} ahead` : `${formatUSD(-taxGap)} short`}`} tone="peach" />
+        <EditableStat label="Tax savings" field="tax" action={saveBalanceAction} back={here} totalCents={bal.taxCents} hint={`${formatUSD(tp.remaining)} still to pay for ${year} taxes · ${taxGap >= 0 ? `${formatUSD(taxGap)} ahead` : `${formatUSD(-taxGap)} short`}`} tone="peach" />
         <EditableStat label="Regular savings" field="regular" action={saveBalanceAction} back={here} totalCents={bal.regularCents} hint={`${formatUSD(bal.totalSavingsCents)} total savings, including taxes`} tone="mint" />
         <EditableStat label="Spending money" field="spending" action={saveBalanceAction} back={here} totalCents={bal.spendingCents} hint={`${formatUSD(m.spent)} spent in ${monthLabel(month)} · plan ${formatUSDWhole(m.split.spendingBudget)}/mo`} tone="butter" />
       </div>
@@ -103,9 +104,9 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                   {tp.w2Gross > 0 ? <> and <b>{formatUSD(tp.w2Gross)}</b> of W-2 pay</> : null}. Both jobs count: W-2 pay lifts the tax on your side income.
                 </p>
                 <div className="taxpic-owed">
-                  <span>You owe about</span>
-                  <b className="num">{formatUSD(tp.netOwed)}</b>
-                  <small>{formatPct(tp.effectiveRate, 1)} of your self-employed income before the withholding credit · nothing paid yet</small>
+                  <span>{tp.paid > 0 ? "Still to pay" : "You owe about"}</span>
+                  <b className="num">{formatUSD(tp.remaining)}</b>
+                  <small>{formatPct(tp.effectiveRate, 1)} of your self-employed income before the withholding credit · {tp.paid > 0 ? `${formatUSD(tp.netOwed)} total, ${formatUSD(tp.paid)} already paid` : "nothing paid yet"}</small>
                 </div>
                 <div className="bar" style={{ height: 30 }} role="img" aria-label="How the tax splits across the four taxes">
                   <div style={{ display: "flex", height: "100%" }}>
@@ -124,9 +125,9 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                 </ul>
 
                 <h3 style={{ margin: "16px 0 8px" }}>Saved so far vs. what you owe</h3>
-                <RangeBar value={tp.netOwed ? bal.taxCents / tp.netOwed : 1} min={0} max={0} tone={taxGap >= 0 ? "mint" : "danger"} label="Tax savings versus what you owe" />
+                <RangeBar value={tp.remaining ? bal.taxCents / tp.remaining : 1} min={0} max={0} tone={taxGap >= 0 ? "mint" : "danger"} label="Tax savings versus what you owe" />
                 <p className="tiny" style={{ marginTop: 6 }}>
-                  You have <b>{formatUSD(bal.taxCents)}</b> in tax savings and owe <b>{formatUSD(tp.netOwed)}</b>:{" "}
+                  You have <b>{formatUSD(bal.taxCents)}</b> in tax savings and still owe <b>{formatUSD(tp.remaining)}</b>:{" "}
                   {taxGap >= 0 ? <>you&apos;re <b>{formatUSD(taxGap)} ahead</b>.</> : <>you&apos;re <b>{formatUSD(-taxGap)} short</b>. New income tops it up automatically.</>}
                 </p>
 
@@ -147,7 +148,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                     <tr><th>Total</th><th className="r num">{formatUSD(tp.netOwed)}</th></tr>
                   </tbody>
                 </table>
-                {nextDue ? <p className="tiny muted" style={{ marginTop: 8 }}>Next federal estimated-payment date: <b>{formatShortDate(nextDue.due)}, {nextDue.due.slice(0, 4)}</b> ({nextDue.label}, covers {nextDue.covers}). You haven&apos;t paid any estimated tax yet, so the whole amount is still due.</p> : null}
+                {nextDue ? <p className="tiny muted" style={{ marginTop: 8 }}>Next federal estimated-payment date: <b>{formatShortDate(nextDue.due)}, {nextDue.due.slice(0, 4)}</b> ({nextDue.label}, covers {nextDue.covers}). {tp.paid > 0 ? `You've paid ${formatUSD(tp.paid)} so far.` : "You haven't paid any estimated tax yet, so the whole amount is still due."}</p> : null}
               </>
             )}
             <ul className="tiny muted" style={{ marginTop: 12, paddingLeft: 18 }}>
@@ -159,7 +160,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
 
           <Card tone="sky">
             <h2>Estimated payments</h2>
-            <p className="tiny muted">If you paid in four equal parts, each would be about <b>{formatUSD(Math.round(tp.netOwed / 4))}</b>. Nothing is recorded as paid, so the full <b>{formatUSD(tp.netOwed)}</b> is still due.</p>
+            <p className="tiny muted">In four equal parts each would be about <b>{formatUSD(Math.round(tp.netOwed / 4))}</b>. You&apos;ve paid <b>{formatUSD(tp.paid)}</b>, so <b>{formatUSD(tp.remaining)}</b> is still due.</p>
             <ul className="list">
               {estimatedPaymentSchedule(year).map((q) => (
                 <li className="item" key={q.label}>
@@ -169,7 +170,29 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                 </li>
               ))}
             </ul>
-            <p className="tiny muted">Dates passed for earlier quarters, so the sooner you pay the unpaid amount, the less a late-payment charge could add. The IRS uses these dates for the federal part; check with a CPA how to handle the ones already past.</p>
+            <p className="tiny muted">Earlier quarters have passed, so paying what&apos;s unpaid soon limits any late-payment charge. The IRS uses these dates for the federal part; ask a CPA how to handle quarters already past.</p>
+            <h3 style={{ margin: "14px 0 8px" }}>Record a payment</h3>
+            <p className="tiny muted">When you pay the IRS, Pennsylvania or Philadelphia, log it here. It lowers what&apos;s still due and comes out of your tax savings.</p>
+            <form action={addTaxPaymentAction} className="form">
+              <input type="hidden" name="back" value={here} />
+              <div className="fields">
+                <label className="field"><span>Date paid</span><input type="date" name="paidOn" defaultValue={today} required /></label>
+                <label className="field"><span>Amount $</span><input name="amount" inputMode="decimal" required placeholder="500.00" /></label>
+              </div>
+              <label className="field"><span>Note</span><input name="note" maxLength={200} placeholder="IRS Q4, PA, Philadelphia…" /></label>
+              <div><SubmitButton className="btn pink">Record payment</SubmitButton></div>
+            </form>
+            {payments.length > 0 ? (
+              <ul className="list" style={{ marginTop: 10 }}>
+                {payments.map((p) => (
+                  <li className="item" key={p.id}>
+                    <div className="grow"><b>{formatShortDate(p.paidOn)}</b>{p.note ? <small>{p.note}</small> : null}</div>
+                    <b className="num">{formatUSD(p.amountCents)}</b>
+                    <form action={deleteTaxPaymentAction}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="back" value={here} /><SubmitButton className="btn sm ghost" pendingText="…"><Sticker name="bin" /><span className="sr-only">Delete</span></SubmitButton></form>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </Card>
         </div>
 

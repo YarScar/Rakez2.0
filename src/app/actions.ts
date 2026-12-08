@@ -18,7 +18,7 @@ import {
   updateApplication,
   updateInterviewNotes,
 } from "@/lib/services/jobhunt";
-import { addIncome, addTransaction, deleteIncome, deleteTransaction, resetMoney, setBalance, setMonthlyIncome } from "@/lib/services/money";
+import { addIncome, addTaxPayment, addTransaction, deleteIncome, deleteTaxPayment, deleteTransaction, resetMoney, setBalance, setMonthlyIncome } from "@/lib/services/money";
 import { getSettings, today, updateSettings } from "@/lib/services/settings";
 import { confirmPush } from "@/lib/services/sync";
 import { createTask, deleteTask, setTaskStatus, type TaskStatus } from "@/lib/services/tasks";
@@ -202,6 +202,14 @@ export async function saveMonthlyIncomeAction(fd: FormData) {
 
 export async function deleteIncomeAction(fd: FormData) {
   return act(back(fd, "/money"), async () => deleteIncome(await getDb(), int(fd, "id")), "Removed");
+}
+
+export async function addTaxPaymentAction(fd: FormData) {
+  return act(back(fd, "/money"), async () => addTaxPayment(await getDb(), { paidOn: date(fd, "paidOn"), amountCents: money(fd, "amount"), note: str(fd, "note") }), "Payment recorded 🧾");
+}
+
+export async function deleteTaxPaymentAction(fd: FormData) {
+  return act(back(fd, "/money"), async () => deleteTaxPayment(await getDb(), int(fd, "id")), "Removed");
 }
 
 export async function addTransactionAction(fd: FormData) {

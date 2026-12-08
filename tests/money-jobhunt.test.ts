@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DB } from "@/lib/db/client";
-import { addIncome, addTransaction, DuplicateTransactionError, getBalances, listIncome, monthSummary, resetMoney, setBalance, setMonthlyIncome, spendingByCategory, taxOwed, upsertIncome, yearToDate } from "@/lib/services/money";
+import { addIncome, addTransaction, DuplicateTransactionError, addTaxPayment, getBalances, listIncome, listTaxPayments, monthSummary, resetMoney, setBalance, setMonthlyIncome, spendingByCategory, taxOwed, upsertIncome, yearToDate } from "@/lib/services/money";
 import {
   addContact,
   addInterview,
@@ -178,6 +178,62 @@ describe("income and taxes", () => {
     const job2 = (await ws(db, "job2")).id;
     await setMonthlyIncome(db, { workspaceId: job2, month: "2026-05", grossCents: $(3000), withheldCents: $(500), federalWithheldCents: $(100) });
     expect((await taxOwed(db, 2026)).netOwed).toBe(0);
+  });
+
+  it("your real flow: reset, load the year, set balances, then each month just add income", async () => {
+    const inc = (await ws(db, "inc")).id;
+    const job2 = (await ws(db, "job2")).id;
+    const today = "2026-12-08";
+    await resetMoney(db, today);
+
+    // The importer: five Launchpad payments and eleven W-2 months, all dated on or before today.
+    const payments: [string, number][] = [["2026-08-07", 200], ["2026-09-14", 815], ["2026-10-15", 2535], ["2026-11-17", 2510], ["2026-12-07", 2436]];
+    for (const [date, amount] of payments) await upsertIncome(db, { workspaceId: inc, receivedOn: date, kind: "1099", grossCents: $(amount), note: `Ramp ${date}` });
+    const w2: [string, number, number, number][] = [
+      ["2026-01", 576, 83.68, 0], ["2026-02", 990, 143.85, 0], ["2026-03", 909, 132.09, 0], ["2026-04", 1395, 208.03, 5.33],
+      ["2026-05", 1102.5, 160.19, 0], ["2026-06", 1066.5, 154.97, 0], ["2026-07", 1269, 184.39, 0], ["2026-08", 2160, 395.57, 81.83],
+      ["2026-09", 837, 121.57, 0], ["2026-10", 1012.5, 147.07, 0], ["2026-11", 1611.5, 261.05, 26.98],
+    ];
+    for (const [month, gross, withheld, fed] of w2) await setMonthlyIncome(db, { workspaceId: job2, month, grossCents: $(gross), withheldCents: $(withheld), federalWithheldCents: $(fed) });
+
+    // Loading the past moves no balance.
+    expect(await getBalances(db, today)).toMatchObject({ taxCents: 0, regularCents: 0, spendingCents: 0 });
+    const owed = await taxOwed(db, 2026);
+    expect(owed.gross1099).toBe($(8496));
+    expect(owed.w2Gross).toBe($(12929));
+    expect(owed.w2FederalWithheld).toBe($(114.14));
+    expect(owed.netOwed).toBe($(2042.87));
+
+    // One-time: type what is in the accounts.
+    await setBalance(db, "tax", $(2149.75), today);
+    await setBalance(db, "regular", $(16425.18), today);
+    await setBalance(db, "spending", $(730.23), today);
+    const before = await getBalances(db, today);
+    expect(before.taxCents - owed.remaining).toBe($(106.88)); // ahead
+
+    // From now on: December's paycheck for the W-2 job is all you enter.
+    await setMonthlyIncome(db, { workspaceId: job2, month: "2026-12", grossCents: $(1500), withheldCents: $(250), federalWithheldCents: $(20) });
+    const afterPay = await getBalances(db, today);
+    expect(afterPay.spendingCents).toBe(before.spendingCents + $(1250 * 0.25)); // 25% of take-home
+    expect(afterPay.totalSavingsCents).toBe(before.totalSavingsCents + $(1250 * 0.75));
+    expect(afterPay.taxCents).not.toBe(before.taxCents); // the W-2 pay changed the tax bill, so the tax card followed it
+    const nowOwed = await taxOwed(db, 2026);
+    expect(afterPay.taxCents - before.taxCents).toBe(nowOwed.netOwed - owed.netOwed);
+
+    // Paying the IRS lowers what is left and comes out of the tax savings.
+    const t0 = (await getBalances(db, today)).taxCents;
+    await addTaxPayment(db, { paidOn: "2026-12-20", amountCents: $(1000), note: "IRS Q4" });
+    const t1 = await getBalances(db, "2026-12-20");
+    expect(t1.taxCents).toBe(t0 - $(1000));
+    const after = await taxOwed(db, 2026);
+    expect(after.paid).toBe($(1000));
+    expect(after.remaining).toBe(nowOwed.netOwed - $(1000));
+    expect(t1.taxCents - after.remaining).toBe(t0 - nowOwed.netOwed); // ahead/short is unchanged by paying
+    expect((await listTaxPayments(db, 2026)).map((x) => x.amountCents)).toEqual([$(1000)]);
+
+    // Reset clears payments too.
+    await resetMoney(db, "2026-12-30");
+    expect((await listTaxPayments(db, 2026)).length).toBe(0);
   });
 
   it("respects changed savings targets", async () => {
