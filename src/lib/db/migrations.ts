@@ -243,4 +243,7 @@ export const MIGRATIONS: string[] = [
     times_won INTEGER NOT NULL DEFAULT 1 CHECK (times_won >= 1)
   );
   `,
+  /* 3: how much of a W-2 job's withholding was federal income tax. Only that part counts toward the federal bill; state, local, Social Security and Medicare cover the wages themselves. */ `
+  ALTER TABLE incomes ADD COLUMN fed_withheld_cents INTEGER NOT NULL DEFAULT 0 CHECK (fed_withheld_cents >= 0);
+  `,
 ];

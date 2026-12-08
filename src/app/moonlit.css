@@ -403,3 +403,15 @@ div.field.pick > span { padding-left: 4px; }
 .pick-trigger { font-family: var(--font-body); font-size: 1rem; }
 .pick-pop, .pick-pop button { font-family: var(--font-body); }
 .pick-pop { font-size: 1rem; }
+
+/* tax picture */
+.taxpic-owed { display: grid; gap: 2px; margin: 10px 0 14px; }
+.taxpic-owed > span { font-weight: 800; }
+.taxpic-owed b { font-family: var(--font-display); font-size: 2.6rem; line-height: 1.05; }
+.taxpic-owed small { opacity: .85; }
+.taxpic-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.taxpic-list li { display: flex; align-items: center; gap: 12px; }
+.taxpic-list small { display: block; opacity: .8; }
+.taxpic-dot { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink, #2e1146); }
+.taxpic-pct { min-width: 3ch; text-align: right; }
+.taxpic table small { display: block; }

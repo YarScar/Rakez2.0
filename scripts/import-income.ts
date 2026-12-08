@@ -19,7 +19,8 @@ interface Row {
   date?: string; // YYYY-MM-DD
   note?: string; // for a dated payment: put the payment or invoice id here so re-importing never doubles it
   amount: number; // gross dollars
-  withheld?: number; // W-2 jobs: tax withheld, dollars
+  withheld?: number; // W-2 jobs: all tax withheld (federal, state, local, Social Security, Medicare), dollars
+  federalWithheld?: number; // W-2 jobs: the federal income tax part of `withheld`, dollars
 }
 
 async function main() {
@@ -42,6 +43,7 @@ async function main() {
         kind: ws.incomeType === "w2" ? "w2" : "1099",
         grossCents: Math.round(r.amount * 100),
         withheldCents: ws.incomeType === "w2" ? Math.round((r.withheld ?? 0) * 100) : 0,
+        federalWithheldCents: ws.incomeType === "w2" ? Math.round((r.federalWithheld ?? 0) * 100) : 0,
         note: r.note ?? "Imported payment",
       });
     } else if (r.month) {
@@ -50,6 +52,7 @@ async function main() {
         month: r.month,
         grossCents: Math.round(r.amount * 100),
         withheldCents: Math.round((r.withheld ?? 0) * 100),
+      federalWithheldCents: Math.round((r.federalWithheld ?? 0) * 100),
       });
     } else {
       throw new Error("Each row needs a month or a date");

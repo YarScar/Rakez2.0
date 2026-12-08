@@ -2,10 +2,10 @@ import Link from "next/link";
 import { getDb } from "@/lib/db/client";
 import { addDays, formatShortDate, monthBounds, monthLabel, monthOf } from "@/lib/domain/dates";
 import { formatPct, formatUSD, formatUSDWhole } from "@/lib/domain/money";
-import { estimatedPaymentSchedule, nextQuarterDue } from "@/lib/domain/tax";
+import { nextQuarterDue } from "@/lib/domain/tax";
 import { EditableStat, MonthPicker, SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, Empty, PageHead, Pill, RangeBar, Stat, Toast } from "@/components/ui";
-import { getBalances, listIncome, monthSummary, yearToDate } from "@/lib/services/money";
+import { getBalances, listIncome, monthSummary, taxOwed, yearToDate } from "@/lib/services/money";
 import { today as todayFor } from "@/lib/services/settings";
 import { listWorkspaces } from "@/lib/services/workspaces";
 import { one, type Search } from "@/lib/web";
@@ -33,9 +33,17 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const jobOptions = workspaces.map((w) => ({ value: String(w.id), label: w.name }));
   const wsById = new Map(workspaces.map((w) => [w.id, w]));
   const nextDue = nextQuarterDue(today, year);
-  const e = y.estimate;
   const here = `/money?m=${month}`;
   const bal = await getBalances(db, today);
+  const tp = await taxOwed(db, year);
+  const taxGap = bal.taxCents - tp.netOwed;
+  const taxSegs = [
+    { key: "se", label: "Self-employment tax", sub: "Social Security + Medicare on your side income", cents: tp.estimate.seTax, color: "var(--lav)" },
+    { key: "fed", label: "Federal income tax", sub: tp.federalCredit > 0 ? `${formatUSD(tp.estimate.federalTotal)} minus ${formatUSD(tp.federalCredit)} your W-2 job already withheld` : "on all your income together", cents: tp.federalNet, color: "var(--pink)" },
+    { key: "pa", label: "Pennsylvania (3.07%)", sub: "state income tax on the side income", cents: tp.estimate.paTax, color: "var(--sky)" },
+    { key: "phl", label: "Philadelphia Net Profits Tax", sub: "city tax on the side income", cents: tp.estimate.phillyNpt, color: "var(--butter)" },
+  ];
+  const w2OtherWithheld = Math.max(0, tp.w2Withheld - tp.w2FederalWithheld);
 
   const total = Math.max(1, m.earnings);
   const taxPct = Math.min(1, m.taxSetAside / total);
@@ -52,7 +60,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
 
       <div className="grid cols-4" style={{ marginBottom: 24 }}>
         <Stat label="Earned" value={formatUSD(m.earnings)} hint={`${formatUSD(m.gross1099)} self-employed · ${formatUSD(m.w2Net)} W-2 take-home`} tone="pink" />
-        <EditableStat label="Tax savings" field="tax" action={saveBalanceAction} back={here} totalCents={bal.taxCents} hint={`${formatPct(y.setAsideRate)} of each self-employed payment goes here`} tone="peach" />
+        <EditableStat label="Tax savings" field="tax" action={saveBalanceAction} back={here} totalCents={bal.taxCents} hint={`${formatUSD(tp.netOwed)} owed for ${year} taxes · ${taxGap >= 0 ? `${formatUSD(taxGap)} ahead` : `${formatUSD(-taxGap)} short`}`} tone="peach" />
         <EditableStat label="Regular savings" field="regular" action={saveBalanceAction} back={here} totalCents={bal.regularCents} hint={`${formatUSD(bal.totalSavingsCents)} total savings, including taxes`} tone="mint" />
         <EditableStat label="Spending money" field="spending" action={saveBalanceAction} back={here} totalCents={bal.spendingCents} hint={`${formatUSD(m.spent)} spent in ${monthLabel(month)} · plan ${formatUSDWhole(m.split.spendingBudget)}/mo`} tone="butter" />
       </div>
@@ -86,41 +94,67 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
 
       <div className="grid side-by">
         <div className="stack">
-          <Card tone="peach">
-            <h2>Tax estimate for {year}</h2>
-            {y.gross1099 === 0 ? <Empty emoji="🧮">Record some self-employed income (or mark an invoice paid) and the estimate shows up here.</Empty> : (
+          <Card tone="peach" className="taxpic">
+            <h2>What you owe in taxes · {year}</h2>
+            {tp.gross1099 === 0 ? <Empty emoji="🧮">Record some self-employed income (or mark an invoice paid) and your tax picture shows up here.</Empty> : (
               <>
-                <p className="muted tiny">Based on {y.monthsElapsed} month{y.monthsElapsed === 1 ? "" : "s"} of income, projected to a full year: about <b>{formatUSDWhole(e.netProfit)}</b> of self-employed profit
-                {y.annualW2 > 0 ? ` alongside ${formatUSDWhole(y.annualW2)} of W-2 wages` : ""}.</p>
-                <div className="table-wrap" style={{ margin: "10px 0" }}>
-                  <table>
-                    <tbody>
-                      <tr><td>Self-employment tax (Social Security + Medicare)</td><td className="r num">{formatUSDWhole(e.seTax)}</td></tr>
-                      <tr><td>Federal income tax caused by this income</td><td className="r num">{formatUSDWhole(e.federalIncomeTaxAttributable)}</td></tr>
-                      <tr><td>Pennsylvania (3.07%)</td><td className="r num">{formatUSDWhole(e.paTax)}</td></tr>
-                      <tr><td>Philadelphia Net Profits Tax</td><td className="r num">{formatUSDWhole(e.phillyNpt)}</td></tr>
-                      <tr><th>Total for the year</th><th className="r num">{formatUSDWhole(e.total)}</th></tr>
-                    </tbody>
-                  </table>
+                <p className="muted tiny">
+                  From the income recorded so far: <b>{formatUSD(tp.netProfit)}</b> self-employed
+                  {tp.w2Gross > 0 ? <> and <b>{formatUSD(tp.w2Gross)}</b> of W-2 pay</> : null}. Both jobs count: W-2 pay lifts the tax on your side income.
+                </p>
+                <div className="taxpic-owed">
+                  <span>You owe about</span>
+                  <b className="num">{formatUSD(tp.netOwed)}</b>
+                  <small>{formatPct(tp.effectiveRate, 1)} of your self-employed income before the withholding credit · nothing paid yet</small>
                 </div>
-                <div className="row"><Pill tone="butter">set aside ≈ {formatPct(y.setAsideRate, 1)} of each payment{y.floorApplied ? " (your minimum)" : ""}</Pill><Pill tone="sky">≈ {formatUSDWhole(e.quarterlyPayment)} per quarter</Pill></div>
+                <div className="bar" style={{ height: 30 }} role="img" aria-label="How the tax splits across the four taxes">
+                  <div style={{ display: "flex", height: "100%" }}>
+                    {taxSegs.map((t, k) => <i key={t.key} title={t.label} style={{ width: `${tp.netOwed ? (t.cents / tp.netOwed) * 100 : 0}%`, background: t.color, borderRadius: 0, borderRight: k === taxSegs.length - 1 ? 0 : undefined }} />)}
+                  </div>
+                </div>
+                <ul className="taxpic-list">
+                  {taxSegs.map((t) => (
+                    <li key={t.key}>
+                      <i className="taxpic-dot" style={{ background: t.color }} aria-hidden="true" />
+                      <div className="grow"><b>{t.label}</b><small>{t.sub}</small></div>
+                      <span className="num">{formatUSD(t.cents)}</span>
+                      <span className="tiny muted taxpic-pct">{tp.netOwed ? formatPct(t.cents / tp.netOwed) : "0%"}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <h3 style={{ margin: "16px 0 8px" }}>Saved so far vs. what you owe</h3>
+                <RangeBar value={tp.netOwed ? bal.taxCents / tp.netOwed : 1} min={0} max={0} tone={taxGap >= 0 ? "mint" : "danger"} label="Tax savings versus what you owe" />
+                <p className="tiny" style={{ marginTop: 6 }}>
+                  You have <b>{formatUSD(bal.taxCents)}</b> in tax savings and owe <b>{formatUSD(tp.netOwed)}</b>:{" "}
+                  {taxGap >= 0 ? <>you&apos;re <b>{formatUSD(taxGap)} ahead</b>.</> : <>you&apos;re <b>{formatUSD(-taxGap)} short</b>. New income tops it up automatically.</>}
+                </p>
+
+                <h3 style={{ margin: "16px 0 8px" }}>Already taken out of your W-2 pay</h3>
+                <table>
+                  <tbody>
+                    <tr><td>Federal income tax <small className="muted">(counts toward what you owe)</small></td><td className="r num">{formatUSD(tp.w2FederalWithheld)}</td></tr>
+                    <tr><td>State, local, Social Security and Medicare <small className="muted">(these cover the W-2 pay itself, so they don&apos;t reduce this bill)</small></td><td className="r num">{formatUSD(w2OtherWithheld)}</td></tr>
+                  </tbody>
+                </table>
+
+                <h3 style={{ margin: "16px 0 8px" }}>Where it goes</h3>
+                <table>
+                  <tbody>
+                    <tr><td>IRS: self-employment + federal income tax</td><td className="r num">{formatUSD(tp.estimate.seTax + tp.federalNet)}</td></tr>
+                    <tr><td>Pennsylvania</td><td className="r num">{formatUSD(tp.estimate.paTax)}</td></tr>
+                    <tr><td>Philadelphia</td><td className="r num">{formatUSD(tp.estimate.phillyNpt)}</td></tr>
+                    <tr><th>Total</th><th className="r num">{formatUSD(tp.netOwed)}</th></tr>
+                  </tbody>
+                </table>
+                {nextDue ? <p className="tiny muted" style={{ marginTop: 8 }}>Next federal estimated-payment date: <b>{formatShortDate(nextDue.due)}, {nextDue.due.slice(0, 4)}</b> ({nextDue.label}, covers {nextDue.covers}). You haven&apos;t paid any estimated tax yet, so the whole amount is still due.</p> : null}
               </>
             )}
-            <ul className="tiny muted" style={{ marginTop: 12, paddingLeft: 18 }}>{e.notes.map((n) => <li key={n}>{n}</li>)}</ul>
-            <p className="tiny"><b>An estimate, not tax advice.</b> A one-time chat with a CPA can lock in your exact percentage.</p>
-          </Card>
-
-          <Card tone="sky">
-            <h2>Estimated payments</h2>
-            <ul className="list">
-              {estimatedPaymentSchedule(year).map((q) => (
-                <li className="item" key={q.label}>
-                  <div className="grow"><b>{q.label} · due {formatShortDate(q.due)}, {q.due.slice(0, 4)}</b><small>covers {q.covers}</small></div>
-                  {nextDue?.label === q.label && <Pill tone="pink">next up</Pill>}
-                  <b className="num">{formatUSDWhole(e.quarterlyPayment)}</b>
-                </li>
-              ))}
+            <ul className="tiny muted" style={{ marginTop: 12, paddingLeft: 18 }}>
+              {tp.estimate.notes.map((n) => <li key={n}>{n}</li>)}
+              <li>Reimbursements (like travel) aren&apos;t income, so don&apos;t add them.</li>
             </ul>
+            <p className="tiny"><b>An estimate, not tax advice.</b> A one-time chat with a CPA can lock in your exact numbers.</p>
           </Card>
         </div>
 
@@ -134,7 +168,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                 <ThemedSelect name="workspaceId" label="Job" options={jobOptions} />
                 <MonthPicker name="month" defaultValue={month} />
                 <label className="field"><span>Total earned $</span><input name="gross" inputMode="decimal" required placeholder="2636.00" /></label>
-                <label className="field"><span>Withheld $ (W-2 jobs only)</span><input name="withheld" inputMode="decimal" placeholder="0" /></label>
+                <label className="field"><span>All taxes withheld $ (W-2)</span><input name="withheld" inputMode="decimal" placeholder="0" /></label>
+                <label className="field"><span>Of that, federal income tax $</span><input name="federal" inputMode="decimal" placeholder="0" /></label>
               </div>
               <div><SubmitButton className="btn pink">Save month</SubmitButton></div>
             </form>
@@ -149,7 +184,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                 <ThemedSelect name="kind" label="Type" options={[{ value: "1099", label: "Self-employed (1099)" }, { value: "w2", label: "W-2 paycheck" }]} />
                 <label className="field"><span>Date received</span><input type="date" name="receivedOn" defaultValue={today} required /></label>
                 <label className="field"><span>Gross $</span><input name="gross" inputMode="decimal" required placeholder="2636.00" /></label>
-                <label className="field"><span>Withheld $ (W-2)</span><input name="withheld" inputMode="decimal" placeholder="0" /></label>
+                <label className="field"><span>All taxes withheld $ (W-2)</span><input name="withheld" inputMode="decimal" placeholder="0" /></label>
+                <label className="field"><span>Of that, federal income tax $</span><input name="federal" inputMode="decimal" placeholder="0" /></label>
               </div>
               <label className="field"><span>Note</span><input name="note" maxLength={200} /></label>
               <div><SubmitButton className="btn pink">Add</SubmitButton></div>

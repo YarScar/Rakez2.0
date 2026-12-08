@@ -127,7 +127,8 @@ describe("google oauth", () => {
     await completeAuth(db, "code", env, fake);
     expect(await isConnected(db)).toBe(true);
     const stored = (await db.prepare("SELECT refresh_token_enc FROM google_tokens").get()) as { refresh_token_enc: string };
-    expect(stored.refresh_token_enc).not.toContain("r1");
+    expect(stored.refresh_token_enc).not.toBe("r1"); // a 2-character token can appear by chance inside random ciphertext, so compare whole values
+    expect(stored.refresh_token_enc).toMatch(/^v1\./);
     expect(await tokenProvider(db, env, fake)()).toBe("a2");
   });
 

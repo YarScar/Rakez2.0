@@ -92,6 +92,8 @@ export interface TaxEstimate {
   netProfit: Cents;
   seTax: Cents;
   federalIncomeTaxAttributable: Cents;
+  /** Federal income tax on everything (W-2 wages plus this income), before any withholding. */
+  federalTotal: Cents;
   paTax: Cents;
   phillyNpt: Cents;
   total: Cents;
@@ -134,6 +136,7 @@ export function estimateSelfEmploymentTax(input: SelfEmploymentInput, cfg: TaxYe
     netProfit: net,
     seTax,
     federalIncomeTaxAttributable,
+    federalTotal: fedWith,
     paTax,
     phillyNpt,
     total,

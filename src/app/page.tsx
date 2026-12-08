@@ -12,7 +12,7 @@ import { logBlockDoneAction, setTaskStatusAction, startTimerAction, stopTimerAct
 import { upcoming } from "@/lib/services/blocks";
 import { listInvoices } from "@/lib/services/invoices";
 import { followUpsDue, listInterviews, weeklyStats } from "@/lib/services/jobhunt";
-import { monthSummary } from "@/lib/services/money";
+import { getBalances, monthSummary, taxOwed } from "@/lib/services/money";
 import { playStats } from "@/lib/services/play";
 import { getSettings, today as todayFor } from "@/lib/services/settings";
 import { countUnmapped, listPending } from "@/lib/services/sync";
@@ -61,6 +61,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const interviews = (await listInterviews(db, { from: today })).slice(0, 3);
   const blocks = await upcoming(db, today, today);
   const money = await monthSummary(db, monthOf(today), today);
+  const taxBal = (await getBalances(db, today)).taxCents;
+  const taxDue = await taxOwed(db, Number(today.slice(0, 4)));
   const paws = await playStats(db, now);
 
   async function byMonthHasHours(month: string, workspaceId: number): Promise<boolean> {
@@ -279,7 +281,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       <h2 style={{ margin: "0 4px 12px" }}>{new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })} money</h2>
       <div className="grid cols-4">
         <Stat label="Earned" value={formatUSDWhole(money.earnings)} hint="W-2 take-home + 1099" tone="pink" />
-        <Stat label="Tax set-aside" value={formatUSDWhole(money.taxSetAside)} hint={`~${Math.round(money.setAsideRate * 100)}% of self-employed income`} tone="peach" />
+        <Card tone="peach" className="stat">
+          <span>Tax savings</span>
+          <b className="num">{formatUSDWhole(taxBal)}</b>
+          <RangeBar value={taxDue.netOwed ? taxBal / taxDue.netOwed : 1} min={0} max={0} tone={taxBal >= taxDue.netOwed ? "mint" : "danger"} label="Tax savings versus what you owe" />
+          <small>owe {formatUSDWhole(taxDue.netOwed)} for {today.slice(0, 4)} · {taxBal >= taxDue.netOwed ? `${formatUSDWhole(taxBal - taxDue.netOwed)} ahead` : `${formatUSDWhole(taxDue.netOwed - taxBal)} short`}</small>
+        </Card>
         <Stat label="Savings target" value={formatUSDWhole(money.split.savingsTarget)} hint="70–80% (taxes included)" tone="mint" />
         <Card tone="butter">
           <div className="stat"><span>Spent of budget</span><b className="num">{formatUSDWhole(money.spent)}</b></div>

@@ -179,6 +179,7 @@ export async function addIncomeAction(fd: FormData) {
       kind: str(fd, "kind") === "w2" ? "w2" : "1099",
       grossCents: money(fd, "gross"),
       withheldCents: optMoney(fd, "withheld") ?? 0,
+      federalWithheldCents: optMoney(fd, "federal") ?? 0,
       note: str(fd, "note"),
     }),
   "Income added 💰");
@@ -193,6 +194,7 @@ export async function saveMonthlyIncomeAction(fd: FormData) {
         month: str(fd, "month"),
         grossCents: money(fd, "gross"),
         withheldCents: optMoney(fd, "withheld") ?? 0,
+        federalWithheldCents: optMoney(fd, "federal") ?? 0,
       }),
     "Month saved 💰",
   );

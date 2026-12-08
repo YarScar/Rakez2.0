@@ -18,6 +18,8 @@ export interface Income {
   kind: "1099" | "w2";
   grossCents: number;
   withheldCents: number;
+  /** The part of `withheldCents` that was federal income tax. */
+  federalWithheldCents: number;
   note: string;
   invoiceId: number | null;
 }
@@ -29,6 +31,7 @@ type IncomeRow = {
   kind: "1099" | "w2";
   gross_cents: number;
   withheld_cents: number;
+  fed_withheld_cents: number;
   note: string;
   invoice_id: number | null;
 };
@@ -40,6 +43,7 @@ const toIncome = (r: IncomeRow): Income => ({
   kind: r.kind,
   grossCents: r.gross_cents,
   withheldCents: r.withheld_cents,
+  federalWithheldCents: r.fed_withheld_cents,
   note: r.note,
   invoiceId: r.invoice_id,
 });
@@ -51,15 +55,17 @@ export const incomeSchema = z
     kind: z.enum(["1099", "w2"]),
     grossCents: z.number().int().min(0).max(100_000_000),
     withheldCents: z.number().int().min(0).max(100_000_000).default(0),
+    federalWithheldCents: z.number().int().min(0).max(100_000_000).default(0),
     note: z.string().trim().max(200).default(""),
   })
-  .refine((v) => v.withheldCents <= v.grossCents, { message: "Withholding cannot exceed gross pay", path: ["withheldCents"] });
+  .refine((v) => v.withheldCents <= v.grossCents, { message: "Withholding cannot exceed gross pay", path: ["withheldCents"] })
+  .refine((v) => v.federalWithheldCents <= v.withheldCents, { message: "Federal tax is part of the total withheld, so it can't be more", path: ["federalWithheldCents"] });
 
 export async function addIncome(db: DB, input: unknown): Promise<Income> {
   const i = incomeSchema.parse(input);
   const info = await db
-    .prepare("INSERT INTO incomes (workspace_id, received_on, kind, gross_cents, withheld_cents, note, created_at) VALUES (?,?,?,?,?,?,?)")
-    .run(i.workspaceId, i.receivedOn, i.kind, i.grossCents, i.withheldCents, i.note, nowIso());
+    .prepare("INSERT INTO incomes (workspace_id, received_on, kind, gross_cents, withheld_cents, fed_withheld_cents, note, created_at) VALUES (?,?,?,?,?,?,?,?)")
+    .run(i.workspaceId, i.receivedOn, i.kind, i.grossCents, i.withheldCents, i.federalWithheldCents, i.note, nowIso());
   return toIncome((await db.prepare("SELECT * FROM incomes WHERE id = ?").get(Number(info.lastInsertRowid))) as IncomeRow);
 }
 
@@ -70,6 +76,7 @@ export const monthlyIncomeSchema = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Pick a month"),
   grossCents: z.number().int().min(0).max(100_000_000),
   withheldCents: z.number().int().min(0).max(100_000_000).default(0),
+  federalWithheldCents: z.number().int().min(0).max(100_000_000).default(0),
 });
 
 /**
@@ -92,7 +99,11 @@ export async function setMonthlyIncome(db: DB, input: unknown): Promise<{ income
       return { income: null, replaced: true };
     }
     if (i.withheldCents > i.grossCents) throw new Error("Withholding cannot exceed gross pay");
-    await db.prepare("UPDATE incomes SET gross_cents = ?, withheld_cents = ?, kind = ? WHERE id = ?").run(i.grossCents, ws.incomeType === "w2" ? i.withheldCents : 0, ws.incomeType, existing.id);
+    if (i.federalWithheldCents > i.withheldCents) throw new Error("Federal tax is part of the total withheld, so it can't be more");
+    const w2 = ws.incomeType === "w2";
+    await db
+      .prepare("UPDATE incomes SET gross_cents = ?, withheld_cents = ?, fed_withheld_cents = ?, kind = ? WHERE id = ?")
+      .run(i.grossCents, w2 ? i.withheldCents : 0, w2 ? i.federalWithheldCents : 0, ws.incomeType, existing.id);
     return { income: toIncome((await db.prepare("SELECT * FROM incomes WHERE id = ?").get(existing.id)) as IncomeRow), replaced: true };
   }
   if (i.grossCents === 0) return { income: null, replaced: false };
@@ -102,6 +113,7 @@ export async function setMonthlyIncome(db: DB, input: unknown): Promise<{ income
     kind: ws.incomeType,
     grossCents: i.grossCents,
     withheldCents: ws.incomeType === "w2" ? i.withheldCents : 0,
+    federalWithheldCents: ws.incomeType === "w2" ? i.federalWithheldCents : 0,
     note: MONTHLY_NOTE,
   });
   return { income, replaced: false };
@@ -118,7 +130,9 @@ export async function upsertIncome(db: DB, input: unknown): Promise<{ income: In
     .prepare("SELECT * FROM incomes WHERE workspace_id = ? AND received_on = ? AND note = ?")
     .get(i.workspaceId, i.receivedOn, i.note)) as IncomeRow | undefined;
   if (!existing) return { income: await addIncome(db, i), created: true };
-  await db.prepare("UPDATE incomes SET kind = ?, gross_cents = ?, withheld_cents = ? WHERE id = ?").run(i.kind, i.grossCents, i.withheldCents, existing.id);
+  await db
+    .prepare("UPDATE incomes SET kind = ?, gross_cents = ?, withheld_cents = ?, fed_withheld_cents = ? WHERE id = ?")
+    .run(i.kind, i.grossCents, i.withheldCents, i.federalWithheldCents, existing.id);
   return { income: toIncome((await db.prepare("SELECT * FROM incomes WHERE id = ?").get(existing.id)) as IncomeRow), created: false };
 }
 
@@ -288,6 +302,51 @@ export async function yearToDate(db: DB, year: number, today: string): Promise<Y
   return { year, monthsElapsed, gross1099, businessExpenses, netProfit, w2Gross, w2Withheld, annualNetProfit, annualW2, estimate, setAsideRate, floorApplied: taxFloor > estimate.setAsideRate };
 }
 
+export interface TaxOwed {
+  year: number;
+  /** Income dated on or before this day is counted. */
+  asOf: string;
+  gross1099: number;
+  businessExpenses: number;
+  netProfit: number;
+  w2Gross: number;
+  /** All tax the W-2 jobs took out (federal, state, local, Social Security, Medicare). */
+  w2Withheld: number;
+  /** The federal income tax part of that, the only part that counts toward your federal bill. */
+  w2FederalWithheld: number;
+  estimate: TaxEstimate;
+  /** Federal income tax after subtracting what the W-2 jobs already withheld. */
+  federalNet: number;
+  /** The federal income tax that withholding already covered. */
+  federalCredit: number;
+  /** What is still owed for the year on the self-employed income, after that credit. */
+  netOwed: number;
+  /** Tax before the credit, as a share of self-employed profit. */
+  effectiveRate: number;
+}
+
+/**
+ * What you owe for `year` on income recorded so far (not projected). Both jobs matter: W-2 wages
+ * push the self-employed income into a higher bracket and use up Social Security room, and the
+ * federal income tax your W-2 job already withheld is credited. Nothing here is paid yet.
+ */
+export async function taxOwed(db: DB, year: number, asOf = `${year}-12-31`): Promise<TaxOwed> {
+  const from = `${year}-01-01`;
+  const to = asOf > `${year}-12-31` ? `${year}-12-31` : asOf;
+  const gross1099 = await sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='1099' AND received_on BETWEEN ? AND ?", from, to);
+  const w2Gross = await sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", from, to);
+  const w2Withheld = await sum(db, "SELECT SUM(withheld_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", from, to);
+  const w2FederalWithheld = await sum(db, "SELECT SUM(fed_withheld_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", from, to);
+  const businessExpenses = await sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind='business' AND occurred_on BETWEEN ? AND ?", from, to);
+  const netProfit = Math.max(0, gross1099 - businessExpenses);
+  const estimate = estimateSelfEmploymentTax({ netProfit, w2Wages: w2Gross }, taxConfigForYear(year));
+  // With no self-employed profit this app owes nothing: the W-2 job handles its own taxes.
+  const federalNet = netProfit > 0 ? Math.max(0, estimate.federalTotal - w2FederalWithheld) : 0;
+  const federalCredit = netProfit > 0 ? estimate.federalTotal - federalNet : 0;
+  const netOwed = estimate.seTax + federalNet + estimate.paTax + estimate.phillyNpt;
+  return { year, asOf: to, gross1099, businessExpenses, netProfit, w2Gross, w2Withheld, w2FederalWithheld, estimate, federalNet, federalCredit, netOwed, effectiveRate: estimate.setAsideRate };
+}
+
 export interface MonthSummary {
   month: string;
   gross1099: number;
@@ -335,16 +394,21 @@ export interface Balances {
 
 export type BalanceField = "tax" | "regular" | "spending";
 
-/** What income and spending after the start date have added to each balance. */
+/**
+ * What income and spending after the start date have added to each balance. The tax balance grows by
+ * however much the full tax estimate (both jobs, federal withholding credited) went up since the
+ * start day, so a W-2 paycheck that pushes your side income into a higher bracket counts too.
+ */
 async function sinceStart(db: DB, startDate: string, today: string) {
   const s = await getSettings(db);
   const gross1099 = await sum(db, "SELECT SUM(gross_cents) AS v FROM incomes WHERE kind='1099' AND received_on > ?", startDate);
   const w2Net = await sum(db, "SELECT SUM(gross_cents - withheld_cents) AS v FROM incomes WHERE kind='w2' AND received_on > ?", startDate);
-  const businessExpenses = await sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind='business' AND occurred_on > ?", startDate);
   const spent = await sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind != 'business' AND occurred_on > ?", startDate);
-  const ytd = await yearToDate(db, Number(today.slice(0, 4)), today);
+  const year = Number(today.slice(0, 4));
+  const now = await taxOwed(db, year);
+  const atStart = await taxOwed(db, year, startDate);
   const earnings = gross1099 + w2Net;
-  const tax = Math.round(Math.max(0, gross1099 - businessExpenses) * ytd.setAsideRate);
+  const tax = now.netOwed - atStart.netOwed;
   const savingsWhole = Math.round(earnings * s.savingsPlan); // taxes count as savings
   return { tax, regular: savingsWhole - tax, spending: earnings - savingsWhole - spent };
 }

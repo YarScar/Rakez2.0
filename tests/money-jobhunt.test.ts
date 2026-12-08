@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DB } from "@/lib/db/client";
-import { addIncome, addTransaction, DuplicateTransactionError, getBalances, listIncome, monthSummary, resetMoney, setBalance, setMonthlyIncome, spendingByCategory, upsertIncome, yearToDate } from "@/lib/services/money";
+import { addIncome, addTransaction, DuplicateTransactionError, getBalances, listIncome, monthSummary, resetMoney, setBalance, setMonthlyIncome, spendingByCategory, taxOwed, upsertIncome, yearToDate } from "@/lib/services/money";
 import {
   addContact,
   addInterview,
@@ -92,8 +92,11 @@ describe("income and taxes", () => {
     expect((await getBalances(db, "2026-12-08")).totalSavingsCents).toBe($(18574.93));
     await addIncome(db, { workspaceId: inc, receivedOn: "2026-12-20", kind: "1099", grossCents: $(2000) });
     const after = await getBalances(db, "2026-12-21");
-    expect(after.taxCents).toBe($(2149.75) + $(500)); // 25% minimum set-aside
-    expect(after.regularCents).toBe($(16425.18) + $(1000)); // 75% of 2000 is savings, minus the 500 for taxes
+    // The tax balance grows by how much the full estimate rose: tax on 7,000 minus tax on 5,000.
+    const rise = (await taxOwed(db, 2026)).netOwed - (await taxOwed(db, 2026, "2026-12-08")).netOwed;
+    expect(rise).toBeGreaterThan($(400));
+    expect(after.taxCents).toBe($(2149.75) + rise);
+    expect(after.regularCents).toBe($(16425.18) + $(1500) - rise); // 75% of 2000 is savings, minus the tax part
     expect(after.spendingCents).toBe($(730.23) + $(500)); // the other 25%
     await addTransaction(db, { occurredOn: "2026-12-22", amountCents: $(100), merchant: "Cafe", category: "Food & coffee", kind: "want" });
     expect((await getBalances(db, "2026-12-22")).spendingCents).toBe($(730.23) + $(500) - $(100));
@@ -150,6 +153,31 @@ describe("income and taxes", () => {
     expect((await upsertIncome(db, pay)).created).toBe(false);
     await upsertIncome(db, { ...pay, grossCents: $(2600) }); // a corrected amount replaces it
     expect((await listIncome(db, "2026-10-01", "2026-10-31")).map((x) => x.grossCents)).toEqual([$(2600)]);
+  });
+
+  it("works out what you owe from both jobs and credits federal tax already withheld", async () => {
+    const inc = (await ws(db, "inc")).id;
+    const job2 = (await ws(db, "job2")).id;
+    await setMonthlyIncome(db, { workspaceId: inc, month: "2026-10", grossCents: $(8496) });
+    const alone = await taxOwed(db, 2026);
+    expect(alone.netOwed).toBe(alone.estimate.total); // no W-2 yet, so nothing to credit
+    expect(alone.federalCredit).toBe(0);
+
+    await setMonthlyIncome(db, { workspaceId: job2, month: "2026-11", grossCents: $(12929), withheldCents: $(1992.46), federalWithheldCents: $(114.14) });
+    const both = await taxOwed(db, 2026);
+    expect(both.w2FederalWithheld).toBe($(114.14));
+    expect(both.federalCredit).toBe($(114.14)); // the W-2 job's own federal tax is zero, so all of it is credited
+    expect(both.netOwed).toBe(both.estimate.total - $(114.14));
+    expect(both.netOwed).toBeGreaterThan($(2000));
+    expect(both.netOwed).toBeLessThan($(2100));
+    // Federal tax is only a part of what was withheld.
+    await expect(setMonthlyIncome(db, { workspaceId: job2, month: "2026-11", grossCents: $(1000), withheldCents: $(10), federalWithheldCents: $(20) })).rejects.toThrow();
+  });
+
+  it("owes nothing on taxes when there is no self-employed profit", async () => {
+    const job2 = (await ws(db, "job2")).id;
+    await setMonthlyIncome(db, { workspaceId: job2, month: "2026-05", grossCents: $(3000), withheldCents: $(500), federalWithheldCents: $(100) });
+    expect((await taxOwed(db, 2026)).netOwed).toBe(0);
   });
 
   it("respects changed savings targets", async () => {
