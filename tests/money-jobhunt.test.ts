@@ -119,22 +119,28 @@ describe("income and taxes", () => {
     await expect(setMonthlyIncome(db, { workspaceId: (await ws(db, "personal")).id, month: "2027-01", grossCents: $(5) })).rejects.toThrow();
   });
 
-  it("resets money to zero, then past months build the balances back up", async () => {
+  it("resets money to zero; past months feed the tax estimate but not the balances", async () => {
     const inc = (await ws(db, "inc")).id;
     await setBalance(db, "tax", $(2149.75), "2026-12-08");
     await addIncome(db, { workspaceId: inc, receivedOn: "2026-12-20", kind: "1099", grossCents: $(2436) });
     await addTransaction(db, { occurredOn: "2026-12-22", amountCents: $(40), merchant: "Cafe", category: "Food & coffee", kind: "want" });
 
-    expect(await resetMoney(db)).toEqual({ incomes: 1, transactions: 1 });
-    expect(await getBalances(db, "2026-12-30")).toMatchObject({ taxCents: 0, regularCents: 0, spendingCents: 0, totalSavingsCents: 0 });
+    expect(await resetMoney(db, "2026-12-08")).toEqual({ incomes: 1, transactions: 1 });
+    expect(await getBalances(db, "2026-12-08")).toMatchObject({ taxCents: 0, regularCents: 0, spendingCents: 0, totalSavingsCents: 0 });
     expect(await listIncome(db, "2000-01-01", "2099-12-31")).toEqual([]);
 
-    // Past months count, because balances now start from the beginning.
+    // Past months are for the tax estimate: balances stay at zero.
     await setMonthlyIncome(db, { workspaceId: inc, month: "2026-09", grossCents: $(4000) });
-    const b = await getBalances(db, "2026-12-30");
-    expect([b.taxCents, b.regularCents, b.spendingCents]).toEqual([$(1000), $(2000), $(1000)]);
-    // Other data survives a money reset.
-    expect((await ws(db, "inc")).id).toBe(inc);
+    await setMonthlyIncome(db, { workspaceId: (await ws(db, "job2")).id, month: "2026-10", grossCents: $(1000), withheldCents: $(100) });
+    const b = await getBalances(db, "2026-12-08");
+    expect([b.taxCents, b.regularCents, b.spendingCents]).toEqual([0, 0, 0]);
+    const ytd = await yearToDate(db, 2026, "2026-12-08");
+    expect([ytd.gross1099, ytd.w2Gross]).toEqual([$(4000), $(1000)]);
+
+    // Income after the reset day does move them.
+    await setMonthlyIncome(db, { workspaceId: inc, month: "2026-12", grossCents: $(2000) });
+    expect((await getBalances(db, "2026-12-08")).totalSavingsCents).toBe($(1500));
+    expect((await ws(db, "inc")).id).toBe(inc); // other data survives a money reset
   });
 
   it("respects changed savings targets", async () => {

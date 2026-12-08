@@ -1,0 +1,13 @@
+[
+  {
+    "job": "inc",
+    "month": "2026-01",
+    "amount": 0
+  },
+  {
+    "job": "job2",
+    "month": "2026-01",
+    "amount": 0,
+    "withheld": 0
+  }
+]

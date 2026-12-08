@@ -113,7 +113,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
           <Card tone="pink">
             <h2>Reset money</h2>
-            <p>Sets savings, taxes and spending back to <b>$0</b> and <b>deletes every income entry and spending transaction</b>. Then add your past months one at a time with Monthly income and the balances build up from them. Invoices, time entries, tasks and the job hunt are not touched. This can&apos;t be undone.</p>
+            <p>Sets savings, taxes and spending back to <b>$0</b> and <b>deletes every income entry and spending transaction</b>. Past months you add afterwards feed the tax estimate only; they don&apos;t move your balances, so set those by double-clicking the cards on the Money page. Invoices, time entries, tasks and the job hunt are not touched. This can&apos;t be undone.</p>
             <form action={resetMoneyAction} className="form">
               <label className="field"><span>Type RESET to confirm</span><input name="confirm" autoComplete="off" required /></label>
               <div><SubmitButton className="btn" pendingText="Resetting…">Reset money to $0</SubmitButton></div>

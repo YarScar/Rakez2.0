@@ -367,20 +367,18 @@ export async function setBalance(db: DB, field: BalanceField, cents: number, tod
   return getBalances(db, today);
 }
 
-/** Start date that counts every income and spending entry ever logged. */
-export const BALANCES_FROM_THE_BEGINNING = "1900-01-01";
-
 /**
  * Wipe the money side back to zero: every income entry, every spending transaction and the starting
- * balances. Balances then count everything you log from here on, so past months can be entered
- * one by one. Invoices, time entries, tasks and the job hunt are untouched.
+ * balances. Balances start from `today`, so income dated on or before today (past months you add to
+ * feed the tax estimate) never moves them. Set the real balances by double-clicking the cards.
+ * Invoices, time entries, tasks and the job hunt are untouched.
  */
-export async function resetMoney(db: DB): Promise<{ incomes: number; transactions: number }> {
+export async function resetMoney(db: DB, today: string): Promise<{ incomes: number; transactions: number }> {
   return db.transaction(async () => {
     const incomes = (await db.prepare("DELETE FROM incomes").run()).changes;
     const transactions = (await db.prepare("DELETE FROM transactions").run()).changes;
     await updateSettings(db, {
-      balanceStartDate: BALANCES_FROM_THE_BEGINNING,
+      balanceStartDate: today,
       balanceStartTaxCents: 0,
       balanceStartRegularCents: 0,
       balanceStartSpendingCents: 0,

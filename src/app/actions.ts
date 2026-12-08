@@ -364,7 +364,14 @@ export async function saveBalanceAction(fd: FormData) {
 
 export async function resetMoneyAction(fd: FormData) {
   if (str(fd, "confirm") !== "RESET") throw new UserError('Type RESET to confirm');
-  return act("/settings", async () => resetMoney(await getDb()), "Money reset to $0. Add your past months on the Money page 🐷");
+  return act(
+    "/settings",
+    async () => {
+      const db = await getDb();
+      await resetMoney(db, await today(db));
+    },
+    "Money reset to $0 🐷",
+  );
 }
 
 export async function saveSettingsAction(fd: FormData) {

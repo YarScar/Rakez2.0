@@ -9,3 +9,6 @@ next-env.d.ts
 /public/mediapipe
 
 data/pglite/
+
+# personal income figures for the importer
+data/income-import.json
