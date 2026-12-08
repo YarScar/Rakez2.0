@@ -358,3 +358,6 @@ input::placeholder, textarea::placeholder { color: rgb(46 17 70 / .55); }
 .grid > .card + .card, .grid > section + section { margin-top: 0; }
 .board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); overflow: visible; gap: 24px; padding: 6px 4px 16px; }
 .board .lane { min-width: 0; width: 100%; box-sizing: border-box; }
+
+/* stat cards: the big number was sun-yellow, which vanished on the yellow cards */
+.card.stat[data-tone="butter"] b, .card.stat[data-tone="peach"] b { color: var(--ink); }
