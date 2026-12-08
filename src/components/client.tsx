@@ -195,6 +195,9 @@ export function EditableStat({
   back: string;
 }) {
   const [editing, setEditing] = useState(false);
+  // What was just typed, shown until the page comes back with the saved number so the card never flashes the old value.
+  const [typed, setTyped] = useState<{ base: number; cents: number } | null>(null);
+  const shownCents = typed && typed.base === totalCents ? typed.cents : totalCents;
   const money = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
   return (
     <Card
@@ -205,7 +208,15 @@ export function EditableStat({
     >
       <span>{label}</span>
       {editing ? (
-        <form action={action} onSubmit={() => setTimeout(() => setEditing(false), 600)} className="stat-edit">
+        <form action={action} onSubmit={(e) => {
+            const raw = new FormData(e.currentTarget).get("amount");
+            const dollars = Number(String(raw ?? "").replace(/[$,\s]/g, ""));
+            if (String(raw ?? "").trim() !== "" && Number.isFinite(dollars)) {
+              setTyped({ base: totalCents, cents: Math.round(dollars * 100) });
+              setTimeout(() => setTyped(null), 5000); // if the save was refused, go back to the real number
+            }
+            setTimeout(() => setEditing(false), 600);
+          }} className="stat-edit">
           <input type="hidden" name="back" value={back} />
           <input type="hidden" name="field" value={field} />
           <b className="num">
@@ -225,7 +236,7 @@ export function EditableStat({
           </b>
         </form>
       ) : (
-        <b className="num">{money(totalCents)}</b>
+        <b className="num">{money(shownCents)}</b>
       )}
       {hint ? <small>{hint}</small> : null}
       <small className="edit-hint">{editing ? "↵ save · esc cancel" : "✎ double-click to edit"}</small>
