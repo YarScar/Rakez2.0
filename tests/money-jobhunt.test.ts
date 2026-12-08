@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DB } from "@/lib/db/client";
-import { addIncome, addTransaction, DuplicateTransactionError, monthSummary, spendingByCategory, yearToDate } from "@/lib/services/money";
+import { addIncome, addTransaction, DuplicateTransactionError, monthSummary, setSavingsTotal, spendingByCategory, yearToDate } from "@/lib/services/money";
 import {
   addContact,
   addInterview,
@@ -83,6 +83,20 @@ describe("income and taxes", () => {
     expect(s.balanceEarnedCents).toBe($(300));
     expect([s.balanceTaxCents, s.balanceSavingsCents, s.balanceSpendingCents]).toEqual([$(1200), $(5400.5), $(80)]);
     await expect(updateSettings(db, { balanceTaxCents: 1e15 })).rejects.toThrow();
+  });
+
+  it("splits new savings between taxes and savings at the set-aside rate", async () => {
+    const r = await setSavingsTotal(db, { newTotalCents: $(1000), trackedCents: 0, today: "2026-12-08" });
+    expect(r).toEqual({ delta: $(1000), toTax: $(250), toSavings: $(750) });
+    let s = await getSettings(db);
+    expect([s.balanceTaxCents, s.balanceSavingsCents]).toEqual([$(250), $(750)]);
+    // The change is measured against what the card showed, and only that change is split.
+    await setSavingsTotal(db, { newTotalCents: $(1750), trackedCents: 0, today: "2026-12-08" });
+    s = await getSettings(db);
+    expect([s.balanceTaxCents, s.balanceSavingsCents]).toEqual([$(500), $(1500)]); // typed 1750 over a card showing 750: +1000 split 25/75
+    await setSavingsTotal(db, { newTotalCents: $(750), trackedCents: 0, today: "2026-12-08" });
+    s = await getSettings(db);
+    expect([s.balanceTaxCents, s.balanceSavingsCents]).toEqual([$(312.5), $(937.5)]); // card showed 1500, typed 750: -750 taken out 25/75
   });
 
   it("respects changed savings targets", async () => {

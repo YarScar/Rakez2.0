@@ -52,7 +52,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       <div className="grid cols-4" style={{ marginBottom: 24 }}>
         <EditableStat label="Earned" field="earned" action={saveBalanceAction} back={here} trackedCents={m.earnings} totalCents={Math.max(0, m.earnings + settings.balanceEarnedCents)} hint={`${formatUSD(m.gross1099)} self-employed · ${formatUSD(m.w2Net)} W-2 take-home`} tone="pink" />
         <EditableStat label="Tax set-aside" field="tax" action={saveBalanceAction} back={here} trackedCents={m.taxSetAside} totalCents={Math.max(0, m.taxSetAside + settings.balanceTaxCents)} hint={`~${formatPct(m.setAsideRate)} of self-employed income`} tone="peach" />
-        <EditableStat label="Savings beyond taxes" field="savings" action={saveBalanceAction} back={here} trackedCents={Math.max(0, m.split.freeSavings)} totalCents={Math.max(0, Math.max(0, m.split.freeSavings) + settings.balanceSavingsCents)} hint={`of ${formatUSD(m.split.savingsTarget)} savings target`} tone="mint" />
+        <EditableStat label="Savings beyond taxes" field="savings" action={saveBalanceAction} back={here} trackedCents={Math.max(0, m.split.freeSavings)} totalCents={Math.max(0, Math.max(0, m.split.freeSavings) + settings.balanceSavingsCents)} hint={`of ${formatUSD(m.split.savingsTarget)} savings target · money you add is split with taxes`} tone="mint" />
         <EditableStat label="Spending budget" field="spending" action={saveBalanceAction} back={here} trackedCents={m.split.spendingBudget} totalCents={Math.max(0, m.split.spendingBudget + settings.balanceSpendingCents)} hint={`${formatUSD(m.spent)} spent · range ${formatUSDWhole(m.split.spendingBudgetMin)}–${formatUSDWhole(m.split.spendingBudgetMax)}`} tone="butter" />
       </div>
 

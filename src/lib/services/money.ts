@@ -4,7 +4,7 @@ import { nowIso } from "@/lib/db/client";
 import { isIsoDate, monthBounds } from "@/lib/domain/dates";
 import { computeSplit, type SplitResult } from "@/lib/domain/split";
 import { annualize, estimateSelfEmploymentTax, taxConfigForYear, type TaxEstimate } from "@/lib/domain/tax";
-import { getSettings } from "./settings";
+import { getSettings, updateSettings } from "./settings";
 
 const isoDate = z.string().refine(isIsoDate, "Use a valid date");
 
@@ -258,4 +258,28 @@ export async function monthSummary(db: DB, month: string, today: string): Promis
     targets: { savingsMin: s.savingsMin, savingsMax: s.savingsMax, savingsPlan: s.savingsPlan },
   });
   return { month, gross1099, w2Net, earnings, businessExpenses, taxSetAside, setAsideRate: ytd.setAsideRate, spent, split };
+}
+
+export interface SavingsSplit {
+  /** Change in the savings total the user typed (positive = added). */
+  delta: number;
+  toTax: number;
+  toSavings: number;
+}
+
+/**
+ * The user set the Savings card to a new total. Savings count taxes first, so the change is split:
+ * the tax set-aside share goes to the tax balance and the rest stays in savings.
+ */
+export async function setSavingsTotal(db: DB, input: { newTotalCents: number; trackedCents: number; today: string }): Promise<SavingsSplit> {
+  const s = await getSettings(db);
+  const ytd = await yearToDate(db, Number(input.today.slice(0, 4)), input.today);
+  const oldTotal = Math.max(0, input.trackedCents + s.balanceSavingsCents);
+  const delta = Math.round(input.newTotalCents) - oldTotal;
+  const toTax = Math.round(delta * ytd.setAsideRate);
+  await updateSettings(db, {
+    balanceSavingsCents: s.balanceSavingsCents + delta - toTax,
+    balanceTaxCents: s.balanceTaxCents + toTax,
+  });
+  return { delta, toTax, toSavings: delta - toTax };
 }
