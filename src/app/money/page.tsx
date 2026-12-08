@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { addDays, formatShortDate, monthBounds, monthLabel, monthOf } from "@/lib/domain/dates";
 import { formatPct, formatUSD, formatUSDWhole } from "@/lib/domain/money";
 import { estimatedPaymentSchedule, nextQuarterDue } from "@/lib/domain/tax";
-import { EditableStat, SubmitButton } from "@/components/client";
+import { EditableStat, MonthSelect, SubmitButton } from "@/components/client";
 import { Card, Empty, PageHead, Pill, RangeBar, Stat, Toast } from "@/components/ui";
 import { getBalances, listIncome, monthSummary, yearToDate } from "@/lib/services/money";
 import { today as todayFor } from "@/lib/services/settings";
@@ -133,7 +133,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                 <label className="field"><span>Job</span>
                   <select name="workspaceId">{workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
                 </label>
-                <label className="field"><span>Month</span><input type="month" name="month" defaultValue={month} required /></label>
+                <MonthSelect name="month" defaultValue={month} />
                 <label className="field"><span>Total earned $</span><input name="gross" inputMode="decimal" required placeholder="2636.00" /></label>
                 <label className="field"><span>Withheld $ (W-2 jobs only)</span><input name="withheld" inputMode="decimal" placeholder="0" /></label>
               </div>

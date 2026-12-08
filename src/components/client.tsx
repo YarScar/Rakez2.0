@@ -232,3 +232,36 @@ export function EditableStat({
     </Card>
   );
 }
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Month + year as two themed selects (the browser's own month picker is a white popup that ignores the theme). */
+export function MonthSelect({ name, defaultValue, label = "Month" }: { name: string; defaultValue: string; label?: string }) {
+  const [y0, m0] = defaultValue.split("-");
+  const [year, setYear] = useState(y0 ?? String(new Date().getFullYear()));
+  const [month, setMonth] = useState(m0 ?? "01");
+  const base = Number(y0 ?? new Date().getFullYear());
+  const years = Array.from({ length: 9 }, (_, i) => String(base - 7 + i));
+  return (
+    <div className="field">
+      <span>{label}</span>
+      <div className="row" style={{ flexWrap: "nowrap", gap: 8 }}>
+        <select aria-label={`${label}, month`} value={month} onChange={(e) => setMonth(e.target.value)} style={{ flex: "1 1 auto", minWidth: 0 }}>
+          {MONTH_NAMES.map((n, i) => (
+            <option key={n} value={String(i + 1).padStart(2, "0")}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <select aria-label={`${label}, year`} value={year} onChange={(e) => setYear(e.target.value)} style={{ flex: "0 0 auto" }}>
+          {years.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </select>
+      </div>
+      <input type="hidden" name={name} value={`${year}-${month}`} />
+    </div>
+  );
+}
