@@ -18,8 +18,7 @@ import {
   updateApplication,
   updateInterviewNotes,
 } from "@/lib/services/jobhunt";
-import { formatUSD } from "@/lib/domain/money";
-import { addIncome, addTransaction, deleteIncome, deleteTransaction, setSavingsTotal, type SavingsSplit } from "@/lib/services/money";
+import { addIncome, addTransaction, deleteIncome, deleteTransaction } from "@/lib/services/money";
 import { getSettings, today, updateSettings } from "@/lib/services/settings";
 import { confirmPush } from "@/lib/services/sync";
 import { createTask, deleteTask, setTaskStatus, type TaskStatus } from "@/lib/services/tasks";
@@ -345,21 +344,6 @@ export async function saveBalanceAction(fd: FormData) {
   const typed = optMoney(fd, "amount");
   const tracked = int(fd, "tracked");
   const adjust = typed === null ? 0 : typed - tracked;
-  if (key === "balanceSavingsCents" && typed !== null) {
-    // Savings count taxes first, so new savings are split between the tax and savings balances.
-    let split: SavingsSplit | undefined;
-    return act(
-      back(fd, "/money"),
-      async () => {
-        const db = await getDb();
-        split = await setSavingsTotal(db, { newTotalCents: typed, trackedCents: tracked, today: await today(db) });
-      },
-      () =>
-        split && split.delta !== 0
-          ? `${split.delta > 0 ? "Added" : "Removed"} ${formatUSD(Math.abs(split.delta))}: ${formatUSD(Math.abs(split.toTax))} ${split.delta > 0 ? "to" : "from"} taxes, ${formatUSD(Math.abs(split.toSavings))} ${split.delta > 0 ? "to" : "from"} savings 🐷`
-          : "Saved 🐷",
-    );
-  }
   return act(back(fd, "/money"), async () => updateSettings(await getDb(), { [key]: adjust }), "Saved 🐷");
 }
 
