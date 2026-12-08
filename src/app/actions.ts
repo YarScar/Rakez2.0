@@ -340,7 +340,11 @@ const BALANCE_FIELDS = {
 export async function saveBalanceAction(fd: FormData) {
   const key = BALANCE_FIELDS[str(fd, "field") as keyof typeof BALANCE_FIELDS];
   if (!key) throw new UserError("Unknown card");
-  return act(back(fd, "/money"), async () => updateSettings(await getDb(), { [key]: optMoney(fd, "amount") ?? 0 }), "Saved 🐷");
+  // The typed number is the new total; store how far it is from what Nook tracked.
+  const typed = optMoney(fd, "amount");
+  const tracked = int(fd, "tracked");
+  const adjust = typed === null ? 0 : typed - tracked;
+  return act(back(fd, "/money"), async () => updateSettings(await getDb(), { [key]: adjust }), "Saved 🐷");
 }
 
 export async function saveSettingsAction(fd: FormData) {

@@ -50,10 +50,10 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       </PageHead>
 
       <div className="grid cols-4" style={{ marginBottom: 24 }}>
-        <EditableStat label="Earned" field="earned" adjustCents={settings.balanceEarnedCents} action={saveBalanceAction} back={here} value={formatUSD(m.earnings + settings.balanceEarnedCents)} hint={`${formatUSD(m.gross1099)} self-employed · ${formatUSD(m.w2Net)} W-2 take-home`} tone="pink" />
-        <EditableStat label="Tax set-aside" field="tax" adjustCents={settings.balanceTaxCents} action={saveBalanceAction} back={here} value={formatUSD(m.taxSetAside + settings.balanceTaxCents)} hint={`~${formatPct(m.setAsideRate)} of self-employed income`} tone="peach" />
-        <EditableStat label="Savings beyond taxes" field="savings" adjustCents={settings.balanceSavingsCents} action={saveBalanceAction} back={here} value={formatUSD(Math.max(0, m.split.freeSavings) + settings.balanceSavingsCents)} hint={`of ${formatUSD(m.split.savingsTarget)} savings target`} tone="mint" />
-        <EditableStat label="Spending budget" field="spending" adjustCents={settings.balanceSpendingCents} action={saveBalanceAction} back={here} value={`${formatUSDWhole(m.split.spendingBudgetMin)}–${formatUSDWhole(m.split.spendingBudgetMax)}`} hint={`${formatUSD(m.spent)} spent · ${m.split.remainingToSpend >= 0 ? `${formatUSD(m.split.remainingToSpend)} left of your plan` : `${formatUSD(-m.split.remainingToSpend)} over your plan`}`} tone="butter" />
+        <EditableStat label="Earned" field="earned" action={saveBalanceAction} back={here} trackedCents={m.earnings} totalCents={Math.max(0, m.earnings + settings.balanceEarnedCents)} hint={`${formatUSD(m.gross1099)} self-employed · ${formatUSD(m.w2Net)} W-2 take-home`} tone="pink" />
+        <EditableStat label="Tax set-aside" field="tax" action={saveBalanceAction} back={here} trackedCents={m.taxSetAside} totalCents={Math.max(0, m.taxSetAside + settings.balanceTaxCents)} hint={`~${formatPct(m.setAsideRate)} of self-employed income`} tone="peach" />
+        <EditableStat label="Savings beyond taxes" field="savings" action={saveBalanceAction} back={here} trackedCents={Math.max(0, m.split.freeSavings)} totalCents={Math.max(0, Math.max(0, m.split.freeSavings) + settings.balanceSavingsCents)} hint={`of ${formatUSD(m.split.savingsTarget)} savings target`} tone="mint" />
+        <EditableStat label="Spending budget" field="spending" action={saveBalanceAction} back={here} trackedCents={m.split.spendingBudget} totalCents={Math.max(0, m.split.spendingBudget + settings.balanceSpendingCents)} hint={`${formatUSD(m.spent)} spent · range ${formatUSDWhole(m.split.spendingBudgetMin)}–${formatUSDWhole(m.split.spendingBudgetMax)}`} tone="butter" />
       </div>
 
       <Card tone="lav" style={{ marginBottom: 24 }}>

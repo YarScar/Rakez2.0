@@ -14,7 +14,7 @@ export interface AppSettings {
   savingsPlan: number;
   /** Never suggest setting aside less than this share of self-employed income (0.25 = 25%). */
   taxFloor: number;
-  /** What the user has saved so far, in cents. Edited by hand on the Money page. */
+  /** Hand adjustments to the Money cards, in cents (can be negative). Added to what Nook tracks. */
   balanceEarnedCents: number;
   balanceTaxCents: number;
   balanceSavingsCents: number;
@@ -102,10 +102,10 @@ export const settingsSchema = z
     savingsMax: z.number().min(0).max(1),
     savingsPlan: z.number().min(0).max(1),
     taxFloor: z.number().min(0).max(0.6),
-    balanceEarnedCents: z.number().int().min(0).max(100_000_000_00),
-    balanceTaxCents: z.number().int().min(0).max(100_000_000_00),
-    balanceSavingsCents: z.number().int().min(0).max(100_000_000_00),
-    balanceSpendingCents: z.number().int().min(0).max(100_000_000_00),
+    balanceEarnedCents: z.number().int().min(-100_000_000_00).max(100_000_000_00),
+    balanceTaxCents: z.number().int().min(-100_000_000_00).max(100_000_000_00),
+    balanceSavingsCents: z.number().int().min(-100_000_000_00).max(100_000_000_00),
+    balanceSpendingCents: z.number().int().min(-100_000_000_00).max(100_000_000_00),
     weeklyApplicationsGoal: z.number().int().min(0).max(200),
     weeklyJobhuntHoursGoal: z.number().min(0).max(80),
     sheetTarget: z.enum(["sandbox", "google"]),

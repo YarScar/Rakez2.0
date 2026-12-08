@@ -362,10 +362,11 @@ input::placeholder, textarea::placeholder { color: rgb(46 17 70 / .55); }
 /* stat cards: the big number was sun-yellow, which vanished on the yellow cards */
 .card.stat[data-tone="butter"] b, .card.stat[data-tone="peach"] b { color: var(--ink); }
 
-/* editable stat cards (double-click to edit) */
+/* editable stat cards: the number itself becomes the input, same font and place */
 .card.stat.editable { cursor: pointer; }
-.card.stat .edit-hint { display: block; margin-top: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: .72rem; opacity: .55; cursor: pointer; text-align: left; }
-.card.stat.editable:hover .edit-hint, .card.stat .edit-hint:focus-visible { opacity: .95; }
+.card.stat .edit-hint { margin-top: 6px; font-size: .72rem; opacity: .5; }
+.card.stat.editable:hover .edit-hint, .card.stat.editing .edit-hint { opacity: .9; }
 .card.stat .stat-extra { margin-top: 2px; font-weight: 700; }
-.card.stat .stat-edit { display: grid; gap: 8px; margin-top: 4px; cursor: default; }
-.card.stat .stat-edit .field span { text-transform: none; letter-spacing: 0; font-size: .8rem; }
+.card.stat .stat-edit { margin: 0; }
+.card.stat .stat-edit b { display: flex; align-items: baseline; }
+.main .card.stat .stat-edit b input { flex: 1; min-width: 0; width: 100%; font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 3px dashed currentColor; border-radius: 0; box-shadow: none; padding: 0; margin: 0; outline: none; letter-spacing: inherit; }

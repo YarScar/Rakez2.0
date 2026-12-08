@@ -173,30 +173,34 @@ export function DayToggle({ day, ids }: { day: string; ids: number[] }) {
 }
 
 /**
- * A stat card you can double-click to edit. The number you type is an amount carried over from
- * before Nook (or a manual adjustment) that is added on top of what Nook has tracked.
+ * A stat card you can double-click to edit. The big number itself turns into an input, in the
+ * same spot and font. What you type becomes the new total; Nook stores the difference from what
+ * it tracked, so the card keeps updating as new income and spending come in.
  */
 export function EditableStat({
   label,
-  value,
+  totalCents,
+  trackedCents,
   hint,
   tone,
   field,
-  adjustCents,
   action,
   back,
 }: {
   label: string;
-  value: ReactNode;
+  /** What the card shows now: tracked + adjustment. */
+  totalCents: number;
+  /** What Nook tracked on its own, before any hand edit. */
+  trackedCents: number;
   hint?: ReactNode;
   tone?: Tone;
   field: "earned" | "tax" | "savings" | "spending";
-  adjustCents: number;
   action: (fd: FormData) => void | Promise<void>;
   back: string;
 }) {
   const [editing, setEditing] = useState(false);
-  const dollars = (adjustCents / 100).toFixed(2);
+  const adjust = totalCents - trackedCents;
+  const money = (c: number) => (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
   return (
     <Card
       tone={tone}
@@ -209,36 +213,29 @@ export function EditableStat({
         <form action={action} onSubmit={() => setTimeout(() => setEditing(false), 600)} className="stat-edit">
           <input type="hidden" name="back" value={back} />
           <input type="hidden" name="field" value={field} />
-          <label className="field">
-            <span>Saved before Nook / adjustment $</span>
+          <input type="hidden" name="tracked" value={trackedCents} />
+          <b className="num">
+            <span aria-hidden="true">$</span>
             <input
               name="amount"
               inputMode="decimal"
-              defaultValue={dollars}
+              aria-label={`${label} total in dollars`}
+              defaultValue={(totalCents / 100).toFixed(2)}
               autoFocus
               onFocus={(e) => e.currentTarget.select()}
+              onBlur={() => setEditing(false)}
               onKeyDown={(e) => {
                 if (e.key === "Escape") setEditing(false);
               }}
             />
-          </label>
-          <div className="row">
-            <SubmitButton className="btn sm pink">Save</SubmitButton>
-            <button type="button" className="btn sm ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </button>
-          </div>
+          </b>
         </form>
       ) : (
-        <>
-          <b className="num">{value}</b>
-          {hint ? <small>{hint}</small> : null}
-          {adjustCents !== 0 ? <small className="stat-extra">includes ${dollars} you added</small> : null}
-          <button type="button" className="edit-hint" onClick={() => setEditing(true)} aria-label={`Edit ${label}`}>
-            ✎ double-click to edit
-          </button>
-        </>
+        <b className="num">{money(totalCents)}</b>
       )}
+      {hint ? <small>{hint}</small> : null}
+      {adjust !== 0 && !editing ? <small className="stat-extra">includes {adjust > 0 ? "+" : "−"}{money(Math.abs(adjust))} you added</small> : null}
+      <small className="edit-hint">{editing ? "enter to save · esc to cancel" : "✎ double-click to edit"}</small>
     </Card>
   );
 }
