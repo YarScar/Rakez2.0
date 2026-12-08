@@ -41,7 +41,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
     { key: "se", label: "Self-employment tax", sub: "Social Security + Medicare on your side income", cents: tp.estimate.seTax, color: "var(--lav)" },
     { key: "fed", label: "Federal income tax", sub: tp.federalCredit > 0 ? `${formatUSD(tp.estimate.federalTotal)} minus ${formatUSD(tp.federalCredit)} your W-2 job already withheld` : "on all your income together", cents: tp.federalNet, color: "var(--pink)" },
     { key: "pa", label: "Pennsylvania (3.07%)", sub: "state income tax on the side income", cents: tp.estimate.paTax, color: "var(--sky)" },
-    { key: "phl", label: "Philadelphia Net Profits Tax", sub: "city tax on the side income", cents: tp.estimate.phillyNpt, color: "var(--butter)" },
+    { key: "phl", label: "Philadelphia Net Profits Tax", sub: "city tax on the side income", cents: tp.estimate.phillyNpt, color: "var(--mint)" },
   ];
   const w2OtherWithheld = Math.max(0, tp.w2Withheld - tp.w2FederalWithheld);
 
@@ -169,7 +169,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                 <MonthPicker name="month" defaultValue={month} />
                 <label className="field"><span>Total earned $</span><input name="gross" inputMode="decimal" required placeholder="2636.00" /></label>
                 <label className="field"><span>All taxes withheld $ (W-2)</span><input name="withheld" inputMode="decimal" placeholder="0" /></label>
-                <label className="field"><span>Of that, federal income tax $</span><input name="federal" inputMode="decimal" placeholder="0" /></label>
+                <label className="field"><span>Federal part $</span><input name="federal" inputMode="decimal" placeholder="0" /></label>
               </div>
               <div><SubmitButton className="btn pink">Save month</SubmitButton></div>
             </form>
@@ -185,7 +185,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                 <label className="field"><span>Date received</span><input type="date" name="receivedOn" defaultValue={today} required /></label>
                 <label className="field"><span>Gross $</span><input name="gross" inputMode="decimal" required placeholder="2636.00" /></label>
                 <label className="field"><span>All taxes withheld $ (W-2)</span><input name="withheld" inputMode="decimal" placeholder="0" /></label>
-                <label className="field"><span>Of that, federal income tax $</span><input name="federal" inputMode="decimal" placeholder="0" /></label>
+                <label className="field"><span>Federal part $</span><input name="federal" inputMode="decimal" placeholder="0" /></label>
               </div>
               <label className="field"><span>Note</span><input name="note" maxLength={200} /></label>
               <div><SubmitButton className="btn pink">Add</SubmitButton></div>

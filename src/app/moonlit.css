@@ -415,3 +415,5 @@ div.field.pick > span { padding-left: 4px; }
 .taxpic-dot { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink, #2e1146); }
 .taxpic-pct { min-width: 3ch; text-align: right; }
 .taxpic table small { display: block; }
+.fields > .field { min-width: 0; }
+.fields > .field.pick .pick-trigger { min-width: 0; }
