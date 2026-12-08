@@ -5,7 +5,7 @@ import { googleConfigured, isConnected } from "@/lib/integrations/google";
 import { getSettings } from "@/lib/services/settings";
 import { listWorkspaces } from "@/lib/services/workspaces";
 import { one, type Search } from "@/lib/web";
-import { disconnectGoogleAction, saveSettingsAction, saveWorkspaceAction } from "../actions";
+import { disconnectGoogleAction, resetMoneyAction, saveSettingsAction, saveWorkspaceAction } from "../actions";
 import { Sticker, withIcons } from "@/components/Sticker";
 
 export const dynamic = "force-dynamic";
@@ -106,9 +106,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
           <Card tone="lav">
             <h2>Privacy</h2>
-            <p>Your data lives in a database file on <b>this computer</b>. Nothing is sent anywhere unless you connect Google.</p>
+            <p>Your data lives in your Postgres database (<b>Neon</b> when deployed, an embedded one on this computer in local dev). Nothing else is sent anywhere unless you connect Google.</p>
             <p>Password protection: {authOn ? <Pill tone="mint">on</Pill> : <Pill>off (fine for local use)</Pill>}</p>
             {!authOn && <p className="tiny muted">Before putting Nook on the internet or opening it on your phone over Wi-Fi, set <code>NOOK_PASSWORD_HASH</code> (README → Security).</p>}
+          </Card>
+
+          <Card tone="pink">
+            <h2>Reset money</h2>
+            <p>Sets savings, taxes and spending back to <b>$0</b> and <b>deletes every income entry and spending transaction</b>. Then add your past months one at a time with Monthly income and the balances build up from them. Invoices, time entries, tasks and the job hunt are not touched. This can&apos;t be undone.</p>
+            <form action={resetMoneyAction} className="form">
+              <label className="field"><span>Type RESET to confirm</span><input name="confirm" autoComplete="off" required /></label>
+              <div><SubmitButton className="btn" pendingText="Resetting…">Reset money to $0</SubmitButton></div>
+            </form>
           </Card>
         </div>
       </div>

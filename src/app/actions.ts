@@ -18,7 +18,7 @@ import {
   updateApplication,
   updateInterviewNotes,
 } from "@/lib/services/jobhunt";
-import { addIncome, addTransaction, deleteIncome, deleteTransaction, setBalance, setMonthlyIncome } from "@/lib/services/money";
+import { addIncome, addTransaction, deleteIncome, deleteTransaction, resetMoney, setBalance, setMonthlyIncome } from "@/lib/services/money";
 import { getSettings, today, updateSettings } from "@/lib/services/settings";
 import { confirmPush } from "@/lib/services/sync";
 import { createTask, deleteTask, setTaskStatus, type TaskStatus } from "@/lib/services/tasks";
@@ -360,6 +360,11 @@ export async function saveBalanceAction(fd: FormData) {
     },
     "Saved 🐷",
   );
+}
+
+export async function resetMoneyAction(fd: FormData) {
+  if (str(fd, "confirm") !== "RESET") throw new UserError('Type RESET to confirm');
+  return act("/settings", async () => resetMoney(await getDb()), "Money reset to $0. Add your past months on the Money page 🐷");
 }
 
 export async function saveSettingsAction(fd: FormData) {

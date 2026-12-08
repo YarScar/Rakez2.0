@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DB } from "@/lib/db/client";
-import { addIncome, addTransaction, DuplicateTransactionError, getBalances, listIncome, monthSummary, setBalance, setMonthlyIncome, spendingByCategory, yearToDate } from "@/lib/services/money";
+import { addIncome, addTransaction, DuplicateTransactionError, getBalances, listIncome, monthSummary, resetMoney, setBalance, setMonthlyIncome, spendingByCategory, yearToDate } from "@/lib/services/money";
 import {
   addContact,
   addInterview,
@@ -117,6 +117,24 @@ describe("income and taxes", () => {
     await setMonthlyIncome(db, { workspaceId: inc, month: "2027-01", grossCents: 0 }); // 0 removes the month
     expect((await listIncome(db, "2027-01-01", "2027-01-31")).map((x) => x.kind)).toEqual(["w2"]);
     await expect(setMonthlyIncome(db, { workspaceId: (await ws(db, "personal")).id, month: "2027-01", grossCents: $(5) })).rejects.toThrow();
+  });
+
+  it("resets money to zero, then past months build the balances back up", async () => {
+    const inc = (await ws(db, "inc")).id;
+    await setBalance(db, "tax", $(2149.75), "2026-12-08");
+    await addIncome(db, { workspaceId: inc, receivedOn: "2026-12-20", kind: "1099", grossCents: $(2436) });
+    await addTransaction(db, { occurredOn: "2026-12-22", amountCents: $(40), merchant: "Cafe", category: "Food & coffee", kind: "want" });
+
+    expect(await resetMoney(db)).toEqual({ incomes: 1, transactions: 1 });
+    expect(await getBalances(db, "2026-12-30")).toMatchObject({ taxCents: 0, regularCents: 0, spendingCents: 0, totalSavingsCents: 0 });
+    expect(await listIncome(db, "2000-01-01", "2099-12-31")).toEqual([]);
+
+    // Past months count, because balances now start from the beginning.
+    await setMonthlyIncome(db, { workspaceId: inc, month: "2026-09", grossCents: $(4000) });
+    const b = await getBalances(db, "2026-12-30");
+    expect([b.taxCents, b.regularCents, b.spendingCents]).toEqual([$(1000), $(2000), $(1000)]);
+    // Other data survives a money reset.
+    expect((await ws(db, "inc")).id).toBe(inc);
   });
 
   it("respects changed savings targets", async () => {
