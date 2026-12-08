@@ -203,6 +203,10 @@ export interface YearToDate {
   annualNetProfit: number;
   annualW2: number;
   estimate: TaxEstimate;
+  /** Rate to set aside: the computed rate, but never below the user's tax floor. */
+  setAsideRate: number;
+  /** True when the floor, not the computed estimate, set the rate. */
+  floorApplied: boolean;
 }
 
 export async function yearToDate(db: DB, year: number, today: string): Promise<YearToDate> {
@@ -219,7 +223,9 @@ export async function yearToDate(db: DB, year: number, today: string): Promise<Y
   const annualNetProfit = annualize(netProfit, monthsElapsed);
   const annualW2 = annualize(w2Gross, monthsElapsed);
   const estimate = estimateSelfEmploymentTax({ netProfit: annualNetProfit, w2Wages: annualW2 }, taxConfigForYear(year));
-  return { year, monthsElapsed, gross1099, businessExpenses, netProfit, w2Gross, w2Withheld, annualNetProfit, annualW2, estimate };
+  const { taxFloor } = await getSettings(db);
+  const setAsideRate = Math.max(estimate.setAsideRate, taxFloor);
+  return { year, monthsElapsed, gross1099, businessExpenses, netProfit, w2Gross, w2Withheld, annualNetProfit, annualW2, estimate, setAsideRate, floorApplied: taxFloor > estimate.setAsideRate };
 }
 
 export interface MonthSummary {
@@ -242,7 +248,7 @@ export async function monthSummary(db: DB, month: string, today: string): Promis
   const w2Net = await sum(db, "SELECT SUM(gross_cents - withheld_cents) AS v FROM incomes WHERE kind='w2' AND received_on BETWEEN ? AND ?", start, end);
   const businessExpenses = await sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind='business' AND occurred_on BETWEEN ? AND ?", start, end);
   const spent = await sum(db, "SELECT SUM(amount_cents) AS v FROM transactions WHERE kind != 'business' AND occurred_on BETWEEN ? AND ?", start, end);
-  const taxSetAside = Math.round(Math.max(0, gross1099 - businessExpenses) * ytd.estimate.setAsideRate);
+  const taxSetAside = Math.round(Math.max(0, gross1099 - businessExpenses) * ytd.setAsideRate);
   const s = await getSettings(db);
   const earnings = gross1099 + w2Net;
   const split = computeSplit({
@@ -251,5 +257,5 @@ export async function monthSummary(db: DB, month: string, today: string): Promis
     spent,
     targets: { savingsMin: s.savingsMin, savingsMax: s.savingsMax, savingsPlan: s.savingsPlan },
   });
-  return { month, gross1099, w2Net, earnings, businessExpenses, taxSetAside, setAsideRate: ytd.estimate.setAsideRate, spent, split };
+  return { month, gross1099, w2Net, earnings, businessExpenses, taxSetAside, setAsideRate: ytd.setAsideRate, spent, split };
 }

@@ -40,6 +40,7 @@ export interface SplitResult {
   spendingBudgetMin: Cents;
   spendingBudgetMax: Cents;
   spent: Cents;
+  /** Left of the planning budget (negative = over the plan, which can still be inside the range). */
   remainingToSpend: Cents;
   status: SpendStatus;
   /** Actual savings rate if you stop spending now: (earnings - spent) / earnings. */
@@ -69,7 +70,7 @@ export function computeSplit(input: SplitInput): SplitResult {
     spendingBudgetMin,
     spendingBudgetMax,
     spent: input.spent,
-    remainingToSpend: spendingBudgetMax - input.spent,
+    remainingToSpend: spendingBudget - input.spent,
     status,
     actualSavingsRate: e === 0 ? 0 : (e - input.spent) / e,
   };

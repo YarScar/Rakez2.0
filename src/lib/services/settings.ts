@@ -12,6 +12,8 @@ export interface AppSettings {
   savingsMin: number;
   savingsMax: number;
   savingsPlan: number;
+  /** Never suggest setting aside less than this share of self-employed income (0.25 = 25%). */
+  taxFloor: number;
   weeklyApplicationsGoal: number;
   weeklyJobhuntHoursGoal: number;
   sheetTarget: "sandbox" | "google";
@@ -29,6 +31,7 @@ const KEYS = {
   savingsMin: "savings_min",
   savingsMax: "savings_max",
   savingsPlan: "savings_plan",
+  taxFloor: "tax_floor",
   weeklyApplicationsGoal: "weekly_applications_goal",
   weeklyJobhuntHoursGoal: "weekly_jobhunt_hours_goal",
   sheetTarget: "sheet_target",
@@ -58,6 +61,7 @@ export async function getSettings(db: DB): Promise<AppSettings> {
     savingsMin: num("savingsMin", 0.7),
     savingsMax: num("savingsMax", 0.8),
     savingsPlan: num("savingsPlan", 0.75),
+    taxFloor: num("taxFloor", 0.25),
     weeklyApplicationsGoal: num("weeklyApplicationsGoal", 5),
     weeklyJobhuntHoursGoal: num("weeklyJobhuntHoursGoal", 4),
     sheetTarget: str("sheetTarget", "sandbox") === "google" ? "google" : "sandbox",
@@ -84,6 +88,7 @@ export const settingsSchema = z
     savingsMin: z.number().min(0).max(1),
     savingsMax: z.number().min(0).max(1),
     savingsPlan: z.number().min(0).max(1),
+    taxFloor: z.number().min(0).max(0.6),
     weeklyApplicationsGoal: z.number().int().min(0).max(200),
     weeklyJobhuntHoursGoal: z.number().min(0).max(80),
     sheetTarget: z.enum(["sandbox", "google"]),

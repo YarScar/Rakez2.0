@@ -341,6 +341,7 @@ export async function saveSettingsAction(fd: FormData) {
       invoiceFooter: str(fd, "invoiceFooter"),
       savingsMin: Number(str(fd, "savingsMin")) / 100,
       savingsMax: Number(str(fd, "savingsMax")) / 100,
+      taxFloor: Number(str(fd, "taxFloor")) / 100,
       weeklyApplicationsGoal: int(fd, "weeklyApplicationsGoal"),
       weeklyJobhuntHoursGoal: Number(str(fd, "weeklyJobhuntHoursGoal")),
       roundMinutes: int(fd, "roundMinutes"),

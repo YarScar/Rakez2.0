@@ -46,7 +46,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <div className="fields">
               <label className="field"><span>Save at least %</span><input name="savingsMin" type="number" min={0} max={100} step={1} defaultValue={Math.round(s.savingsMin * 100)} /></label>
               <label className="field"><span>Save up to %</span><input name="savingsMax" type="number" min={0} max={100} step={1} defaultValue={Math.round(s.savingsMax * 100)} /></label>
+              <label className="field"><span>Tax set-aside minimum %</span><input name="taxFloor" type="number" min={0} max={60} step={1} defaultValue={Math.round(s.taxFloor * 100)} /></label>
             </div>
+            <p className="tiny">Common advice for self-employed income is to set aside 25–30%. The app uses the higher of your computed rate and this minimum.</p>
             <h3>Job hunt goals</h3>
             <div className="fields">
               <label className="field"><span>Applications / week</span><input name="weeklyApplicationsGoal" type="number" min={0} max={200} defaultValue={s.weeklyApplicationsGoal} /></label>

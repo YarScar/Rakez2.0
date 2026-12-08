@@ -39,7 +39,7 @@ describe("split (70-80% savings / 20-30% spending)", () => {
     expect(r.spendingBudgetMax).toBe(120_000);
     expect(r.freeSavings).toBe(200_000);
     expect(r.status).toBe("on-track");
-    expect(r.remainingToSpend).toBe(40_000);
+    expect(r.remainingToSpend).toBe(20_000);
     expect(r.actualSavingsRate).toBeCloseTo(0.8);
   });
   it("flags overspending and underspending", () => {

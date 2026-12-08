@@ -63,6 +63,19 @@ describe("income and taxes", () => {
     expect(m.split.status).toBe("under");
   });
 
+  it("never sets aside less than the tax floor, and only uses it when the estimate is lower", async () => {
+    await addIncome(db, { workspaceId: (await ws(db, "inc")).id, receivedOn: "2026-11-30", kind: "1099", grossCents: $(2436) });
+    const low = await yearToDate(db, 2026, "2026-12-08");
+    expect(low.estimate.setAsideRate).toBeLessThan(0.25); // SE + PA + Philly on a small income
+    expect(low.setAsideRate).toBe(0.25);
+    expect(low.floorApplied).toBe(true);
+    expect((await monthSummary(db, "2026-11", "2026-12-08")).taxSetAside).toBe(Math.round($(2436) * 0.25));
+    await updateSettings(db, { taxFloor: 0 });
+    const exact = await yearToDate(db, 2026, "2026-12-08");
+    expect(exact.setAsideRate).toBe(exact.estimate.setAsideRate);
+    expect(exact.floorApplied).toBe(false);
+  });
+
   it("respects changed savings targets", async () => {
     await addIncome(db, { workspaceId: (await ws(db, "inc")).id, receivedOn: "2026-11-30", kind: "1099", grossCents: $(1000) });
     await updateSettings(db, { savingsMin: 0.6, savingsMax: 0.7 });

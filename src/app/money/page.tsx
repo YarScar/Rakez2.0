@@ -52,7 +52,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         <Stat label="Earned" value={formatUSD(m.earnings)} hint={`${formatUSD(m.gross1099)} self-employed · ${formatUSD(m.w2Net)} W-2 take-home`} tone="pink" />
         <Stat label="Tax set-aside" value={formatUSD(m.taxSetAside)} hint={`~${formatPct(m.setAsideRate)} of self-employed income`} tone="peach" />
         <Stat label="Savings beyond taxes" value={formatUSD(Math.max(0, m.split.freeSavings))} hint={`of ${formatUSD(m.split.savingsTarget)} savings target`} tone="mint" />
-        <Stat label="Spending budget" value={`${formatUSDWhole(m.split.spendingBudgetMin)}–${formatUSDWhole(m.split.spendingBudgetMax)}`} hint={`${formatUSD(m.spent)} spent · ${m.split.remainingToSpend >= 0 ? `${formatUSD(m.split.remainingToSpend)} left` : `${formatUSD(-m.split.remainingToSpend)} over`}`} tone="butter" />
+        <Stat label="Spending budget" value={`${formatUSDWhole(m.split.spendingBudgetMin)}–${formatUSDWhole(m.split.spendingBudgetMax)}`} hint={`${formatUSD(m.spent)} spent · ${m.split.remainingToSpend >= 0 ? `${formatUSD(m.split.remainingToSpend)} left of your plan` : `${formatUSD(-m.split.remainingToSpend)} over your plan`}`} tone="butter" />
       </div>
 
       <Card tone="lav" style={{ marginBottom: 24 }}>
@@ -101,7 +101,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                     </tbody>
                   </table>
                 </div>
-                <div className="row"><Pill tone="butter">set aside ≈ {formatPct(e.setAsideRate, 1)} of each payment</Pill><Pill tone="sky">≈ {formatUSDWhole(e.quarterlyPayment)} per quarter</Pill></div>
+                <div className="row"><Pill tone="butter">set aside ≈ {formatPct(y.setAsideRate, 1)} of each payment{y.floorApplied ? " (your minimum)" : ""}</Pill><Pill tone="sky">≈ {formatUSDWhole(e.quarterlyPayment)} per quarter</Pill></div>
               </>
             )}
             <ul className="tiny muted" style={{ marginTop: 12, paddingLeft: 18 }}>{e.notes.map((n) => <li key={n}>{n}</li>)}</ul>
