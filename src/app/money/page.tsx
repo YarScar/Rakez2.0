@@ -6,10 +6,10 @@ import { estimatedPaymentSchedule, nextQuarterDue } from "@/lib/domain/tax";
 import { SubmitButton } from "@/components/client";
 import { Card, Empty, PageHead, Pill, RangeBar, Stat, Toast } from "@/components/ui";
 import { listIncome, monthSummary, yearToDate } from "@/lib/services/money";
-import { today as todayFor } from "@/lib/services/settings";
+import { getSettings, today as todayFor } from "@/lib/services/settings";
 import { listWorkspaces } from "@/lib/services/workspaces";
 import { one, type Search } from "@/lib/web";
-import { addIncomeAction, deleteIncomeAction } from "../actions";
+import { addIncomeAction, deleteIncomeAction, saveBalancesAction } from "../actions";
 import { Sticker, withIcons } from "@/components/Sticker";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const db = await getDb();
   const today = await todayFor(db);
+  const settings = await getSettings(db);
   const mq = one(sp.m);
   const month = mq && /^\d{4}-(0[1-9]|1[0-2])$/.test(mq) ? mq : monthOf(today);
   const { start, end } = monthBounds(month);
@@ -54,6 +55,23 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         <Stat label="Savings beyond taxes" value={formatUSD(Math.max(0, m.split.freeSavings))} hint={`of ${formatUSD(m.split.savingsTarget)} savings target`} tone="mint" />
         <Stat label="Spending budget" value={`${formatUSDWhole(m.split.spendingBudgetMin)}–${formatUSDWhole(m.split.spendingBudgetMax)}`} hint={`${formatUSD(m.spent)} spent · ${m.split.remainingToSpend >= 0 ? `${formatUSD(m.split.remainingToSpend)} left of your plan` : `${formatUSD(-m.split.remainingToSpend)} over your plan`}`} tone="butter" />
       </div>
+
+      <Card tone="mint" style={{ marginBottom: 24 }}>
+        <h2>My balances</h2>
+        <p className="tiny muted">What you have saved in total, including money from before you started using Nook. Update these whenever your real balances change.</p>
+        <form action={saveBalancesAction} className="form">
+          <input type="hidden" name="back" value={here} />
+          <div className="fields">
+            <label className="field"><span>Tax savings $</span><input name="balanceTax" inputMode="decimal" defaultValue={(settings.balanceTaxCents / 100).toFixed(2)} /></label>
+            <label className="field"><span>Savings $</span><input name="balanceSavings" inputMode="decimal" defaultValue={(settings.balanceSavingsCents / 100).toFixed(2)} /></label>
+            <label className="field"><span>Spending money $</span><input name="balanceSpending" inputMode="decimal" defaultValue={(settings.balanceSpendingCents / 100).toFixed(2)} /></label>
+          </div>
+          <div className="row">
+            <SubmitButton className="btn pink">Save balances</SubmitButton>
+            <Pill tone="butter">total {formatUSD(settings.balanceTaxCents + settings.balanceSavingsCents + settings.balanceSpendingCents)}</Pill>
+          </div>
+        </form>
+      </Card>
 
       <Card tone="lav" style={{ marginBottom: 24 }}>
         <h2>Where this month&apos;s money goes</h2>

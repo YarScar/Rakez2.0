@@ -330,6 +330,16 @@ export async function syncBlockToGoogleAction(fd: FormData) {
 
 /* ------------------------------ settings ------------------------------ */
 
+export async function saveBalancesAction(fd: FormData) {
+  return act(back(fd, "/money"), async () =>
+    updateSettings(await getDb(), {
+      balanceTaxCents: optMoney(fd, "balanceTax") ?? 0,
+      balanceSavingsCents: optMoney(fd, "balanceSavings") ?? 0,
+      balanceSpendingCents: optMoney(fd, "balanceSpending") ?? 0,
+    }),
+  "Balances saved 🐷");
+}
+
 export async function saveSettingsAction(fd: FormData) {
   return act("/settings", async () =>
     updateSettings(await getDb(), {

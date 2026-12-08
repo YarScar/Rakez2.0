@@ -19,7 +19,7 @@ import {
 } from "@/lib/services/jobhunt";
 import { addBlock, listBlocks, logBlockAsDone, upcoming } from "@/lib/services/blocks";
 import { listEntries } from "@/lib/services/time";
-import { updateSettings } from "@/lib/services/settings";
+import { getSettings, updateSettings } from "@/lib/services/settings";
 import { testDb, ws } from "./helpers";
 
 let db: DB;
@@ -74,6 +74,14 @@ describe("income and taxes", () => {
     const exact = await yearToDate(db, 2026, "2026-12-08");
     expect(exact.setAsideRate).toBe(exact.estimate.setAsideRate);
     expect(exact.floorApplied).toBe(false);
+  });
+
+  it("stores hand-edited balances and rejects negatives", async () => {
+    expect((await getSettings(db)).balanceSavingsCents).toBe(0);
+    await updateSettings(db, { balanceTaxCents: $(1200), balanceSavingsCents: $(5400.5), balanceSpendingCents: $(80) });
+    const s = await getSettings(db);
+    expect([s.balanceTaxCents, s.balanceSavingsCents, s.balanceSpendingCents]).toEqual([$(1200), $(5400.5), $(80)]);
+    await expect(updateSettings(db, { balanceTaxCents: -1 })).rejects.toThrow();
   });
 
   it("respects changed savings targets", async () => {
