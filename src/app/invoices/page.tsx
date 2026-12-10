@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { addDays, monthLabel, monthOf } from "@/lib/domain/dates";
 import { formatHMM } from "@/lib/domain/duration";
 import { formatUSD } from "@/lib/domain/money";
-import { SubmitButton } from "@/components/client";
+import { SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, Empty, PageHead, Pill, Toast } from "@/components/ui";
 import { listInvoices } from "@/lib/services/invoices";
 import { getSettings, today as todayFor } from "@/lib/services/settings";
@@ -72,9 +72,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           {inc ? (
             <form action={createInvoiceAction} className="form">
               <input type="hidden" name="workspaceId" value={inc.id} />
-              <label className="field"><span>Month</span>
-                <select name="month" defaultValue={lastMonth}>{months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select>
-              </label>
+              <ThemedSelect name="month" label="Month" defaultValue={lastMonth} options={months.map((m) => ({ value: m, label: monthLabel(m) }))} />
               <label className="field"><span>Bill to</span><textarea name="billTo" rows={3} defaultValue={settings.billTo} /></label>
               <div><SubmitButton className="btn pink">Build invoice</SubmitButton></div>
             </form>

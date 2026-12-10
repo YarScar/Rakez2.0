@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { addDays, formatShortDate } from "@/lib/domain/dates";
 import { formatHMM } from "@/lib/domain/duration";
 import { ACTIVE_STAGES, STAGE_LABELS, followUpUrgency, type Stage } from "@/lib/domain/jobhunt";
-import { SubmitButton } from "@/components/client";
+import { SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, Empty, PageHead, Pill, Ring, Toast, type Tone } from "@/components/ui";
 import { googleConfigured, isConnected } from "@/lib/integrations/google";
 import { listBlocks } from "@/lib/services/blocks";
@@ -101,9 +101,7 @@ export default async function HuntPage({ searchParams }: { searchParams: Promise
                   {a.followUpOn && <small><Sticker name="letter" /> {formatShortDate(a.followUpOn)}</small>}
                   <form action={moveStageAction} className="row">
                     <input type="hidden" name="id" value={a.id} />
-                    <select name="stage" defaultValue={a.stage} aria-label={`Move ${a.company}`} style={{ padding: "2px 8px", fontSize: ".82rem" }}>
-                      {Object.entries(STAGE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                    </select>
+                    <ThemedSelect name="stage" label={`Move ${a.company}`} compact defaultValue={a.stage} options={Object.entries(STAGE_LABELS).map(([k, v]) => ({ value: k, label: v }))} />
                     <SubmitButton className="btn sm" pendingText="…">Move</SubmitButton>
                   </form>
                 </div>
@@ -128,8 +126,8 @@ export default async function HuntPage({ searchParams }: { searchParams: Promise
               <label className="field"><span>Role</span><input name="role" required maxLength={160} /></label>
               <label className="field"><span>Link</span><input name="url" type="url" placeholder="https://…" maxLength={500} /></label>
               <label className="field"><span>Where did you find it?</span><input name="source" maxLength={80} placeholder="LinkedIn, referral…" /></label>
-              <label className="field"><span>Stage</span><select name="stage" defaultValue="applied">{Object.entries(STAGE_LABELS).slice(0, 5).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-              <label className="field"><span>Resume used</span><select name="resumeId"><option value="">—</option>{resumes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+              <ThemedSelect name="stage" label="Stage" defaultValue="applied" options={Object.entries(STAGE_LABELS).slice(0, 5).map(([k, v]) => ({ value: k, label: v }))} />
+              <ThemedSelect name="resumeId" label="Resume used" options={[{ value: "", label: "—" }, ...resumes.map((r) => ({ value: String(r.id), label: r.name }))]} />
               <label className="field"><span>Location</span><input name="location" maxLength={120} /></label>
               <label className="field"><span>Pay</span><input name="salaryNote" maxLength={120} /></label>
             </div>

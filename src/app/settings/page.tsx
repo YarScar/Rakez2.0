@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/db/client";
-import { SubmitButton } from "@/components/client";
+import { SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, PageHead, Pill, Toast } from "@/components/ui";
 import { googleConfigured, isConnected } from "@/lib/integrations/google";
 import { getSettings } from "@/lib/services/settings";
@@ -32,9 +32,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <div className="fields">
               <label className="field"><span>Name in the sheet&apos;s Person column</span><input name="personName" defaultValue={s.personName} required maxLength={60} /></label>
               <label className="field"><span>Time zone</span><input name="timezone" defaultValue={s.timezone} required /></label>
-              <label className="field"><span>Round timer to</span>
-                <select name="roundMinutes" defaultValue={String(s.roundMinutes)}>{[0, 5, 6, 10, 15, 30].map((n) => <option key={n} value={n}>{n === 0 ? "exact seconds" : `${n} minutes`}</option>)}</select>
-              </label>
+              <ThemedSelect name="roundMinutes" label="Round timer to" defaultValue={String(s.roundMinutes)} options={[0, 5, 6, 10, 15, 30].map((n) => ({ value: String(n), label: n === 0 ? "exact seconds" : `${n} minutes` }))} />
             </div>
             <label className="field"><span>Bill to (appears on invoices)</span><textarea name="billTo" defaultValue={s.billTo} rows={3} maxLength={500} /></label>
             <div className="fields">
@@ -56,9 +54,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </div>
             <h3>Sheet</h3>
             <div className="fields">
-              <label className="field"><span>Send hours to</span>
-                <select name="sheetTarget" defaultValue={s.sheetTarget}><option value="sandbox">Practice sheet (safe)</option><option value="google">Live Google sheet</option></select>
-              </label>
+              <ThemedSelect name="sheetTarget" label="Send hours to" defaultValue={s.sheetTarget} options={[{ value: "sandbox", label: "Practice sheet (safe)" }, { value: "google", label: "Live Google sheet" }]} />
               <label className="field"><span>Google Sheet ID</span><input name="sheetId" defaultValue={s.sheetId} placeholder="from the sheet's URL" /></label>
             </div>
             <div><SubmitButton className="btn pink">Save settings</SubmitButton></div>

@@ -434,3 +434,14 @@ div.field.pick > span { padding-left: 4px; }
 .task-editor-back { position: fixed; inset: 0; z-index: 100; background: rgb(20 5 31 / .62); display: grid; place-items: start center; padding: 6vh 16px; overflow-y: auto; }
 .task-editor { width: min(640px, 100%); box-sizing: border-box; }
 .task-editor-danger { margin-top: 14px; align-items: center; }
+
+/* ---------- one container style: every card gets the same plum outline, whatever its tone ---------- */
+.card, .card[data-tone], .main .card, .main .card[data-tone], .stage-card, .modal-card { border: 3px solid #2e1146; }
+/* an open dropdown or calendar floats above the cards that come after it */
+.card { position: relative; }
+.card:has(.pick-pop), .card:has(.pick-trigger[aria-expanded="true"]) { z-index: 50; }
+.card > :has(.pick-pop) { z-index: 60; }
+.fields:has(.pick-pop), .row:has(.pick-pop) { position: relative; z-index: 60; }
+.field.pick.compact { display: inline-block; width: auto; }
+.field.pick.compact .pick-trigger { padding: 3px 10px; font-size: .84rem; gap: 6px; min-width: 7.5em; }
+.field.pick.compact .pick-pop { min-width: 11em; }

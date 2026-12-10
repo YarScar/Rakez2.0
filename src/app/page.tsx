@@ -6,7 +6,7 @@ import { formatUSDWhole } from "@/lib/domain/money";
 import { followUpUrgency } from "@/lib/domain/jobhunt";
 import { Mascot, type Mood } from "@/components/Mascot";
 import { quipFor } from "@/lib/quips";
-import { LiveElapsed, ProjectPicker, SubmitButton } from "@/components/client";
+import { LiveElapsed, ProjectPicker, SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, Empty, Pill, RangeBar, Ring, Stat, Toast } from "@/components/ui";
 import { logBlockDoneAction, setTaskStatusAction, startTimerAction, stopTimerAction, addTaskAction } from "./actions";
 import { upcoming } from "@/lib/services/blocks";
@@ -201,9 +201,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               <input type="hidden" name="dueDate" value={today} />
               <div className="fields">
                 <label className="field"><span>Task</span><input name="title" required maxLength={200} placeholder="send the invoice" /></label>
-                <label className="field"><span>Workspace</span>
-                  <select name="workspaceId">{workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
-                </label>
+                <ThemedSelect name="workspaceId" label="Workspace" options={workspaces.map((w) => ({ value: String(w.id), label: w.name }))} />
               </div>
               <div><SubmitButton className="btn sm">Add for today</SubmitButton></div>
             </form>

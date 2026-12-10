@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db/client";
 import { formatShortDate } from "@/lib/domain/dates";
 import { STAGES, STAGE_LABELS } from "@/lib/domain/jobhunt";
-import { SubmitButton } from "@/components/client";
+import { SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, PageHead, Pill, Toast } from "@/components/ui";
 import { getApplication, listContacts, listEvents, listInterviews, listResumeVersions } from "@/lib/services/jobhunt";
 import { today as todayFor } from "@/lib/services/settings";
@@ -63,12 +63,8 @@ export default async function ApplicationPage({ params, searchParams }: { params
               <label className="field"><span>Pay</span><input name="salaryNote" defaultValue={app.salaryNote} maxLength={120} /></label>
               <label className="field"><span>Applied on</span><input type="date" name="appliedOn" defaultValue={app.appliedOn ?? ""} /></label>
               <label className="field"><span>Follow up on</span><input type="date" name="followUpOn" defaultValue={app.followUpOn ?? ""} /></label>
-              <label className="field"><span>Contact</span>
-                <select name="contactId" defaultValue={app.contactId ?? ""}><option value="">—</option>{contacts.map((c) => <option key={c.id} value={c.id}>{c.name}{c.company ? ` (${c.company})` : ""}</option>)}</select>
-              </label>
-              <label className="field"><span>Resume used</span>
-                <select name="resumeId" defaultValue={app.resumeId ?? ""}><option value="">—</option>{resumes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-              </label>
+              <ThemedSelect name="contactId" label="Contact" defaultValue={String(app.contactId ?? "")} options={[{ value: "", label: "—" }, ...contacts.map((c) => ({ value: String(c.id), label: `${c.name}${c.company ? ` (${c.company})` : ""}` }))]} />
+              <ThemedSelect name="resumeId" label="Resume used" defaultValue={String(app.resumeId ?? "")} options={[{ value: "", label: "—" }, ...resumes.map((r) => ({ value: String(r.id), label: r.name }))]} />
             </div>
             <label className="field"><span>Notes</span><textarea name="notes" defaultValue={app.notes} maxLength={4000} /></label>
             <label className="field"><span>Cover letter draft</span><textarea name="coverLetter" defaultValue={app.coverLetter} rows={8} maxLength={10000} /></label>

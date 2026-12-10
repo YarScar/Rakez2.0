@@ -1,6 +1,11 @@
 import { getDb } from "@/lib/db/client";
 import { formatUSD } from "@/lib/domain/money";
-import { SubmitButton } from "@/components/client";
+import { SubmitButton, ThemedSelect } from "@/components/client";
+
+const LAYOUTS = [
+  { value: "standard", label: "Date · Person · Hours · Activity · Notes" },
+  { value: "with-project", label: "… with a Project column" },
+];
 import { Card, Empty, PageHead, Pill, Toast } from "@/components/ui";
 import { getSheetsClient } from "@/lib/integrations/google";
 import { effectiveRate, listProjects, listWorkspaces } from "@/lib/services/workspaces";
@@ -54,13 +59,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                               <label className="field"><span>Name on invoice</span><input name="invoiceLabel" defaultValue={p.invoiceLabel} required /></label>
                               <label className="field"><span>Rate $/hr (blank = default)</span><input name="rate" defaultValue={p.rateCents !== null ? (p.rateCents / 100).toFixed(2) : ""} inputMode="decimal" /></label>
                               <label className="field"><span>Sheet tab</span><input name="sheetTab" list="tabs" defaultValue={p.sheetTab ?? ""} /></label>
-                              <label className="field"><span>Sheet layout</span>
-                                <select name="sheetLayout" defaultValue={p.sheetLayout}><option value="standard">Date · Person · Hours · Activity · Notes</option><option value="with-project">… with a Project column</option></select>
-                              </label>
+                              <ThemedSelect name="sheetLayout" label="Sheet layout" defaultValue={p.sheetLayout} options={LAYOUTS} />
                               <label className="field"><span>Project column value</span><input name="sheetProjectValue" defaultValue={p.sheetProjectValue ?? ""} /></label>
-                              <label className="field"><span>Status</span>
-                                <select name="status" defaultValue={p.status}><option value="active">Active</option><option value="paused">Paused</option><option value="done">Done</option></select>
-                              </label>
+                              <ThemedSelect name="status" label="Status" defaultValue={p.status} options={[{ value: "active", label: "Active" }, { value: "paused", label: "Paused" }, { value: "done", label: "Done" }]} />
                             </div>
                             <div><SubmitButton className="btn sm mint">Save</SubmitButton></div>
                           </form>
@@ -78,23 +79,17 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           <h2>New project</h2>
           <form action={createProjectAction} className="form">
             <div className="fields">
-              <label className="field"><span>Workspace</span>
-                <select name="workspaceId">{workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
-              </label>
+              <ThemedSelect name="workspaceId" label="Workspace" options={workspaces.map((w) => ({ value: String(w.id), label: w.name }))} />
               <label className="field"><span>Name</span><input name="name" required maxLength={80} /></label>
               <label className="field"><span>Name on invoice</span><input name="invoiceLabel" maxLength={80} placeholder="same as name" /></label>
-              <label className="field"><span>Billing</span>
-                <select name="billingType"><option value="hourly">Hourly</option><option value="fixed">Fixed price</option></select>
-              </label>
+              <ThemedSelect name="billingType" label="Billing" options={[{ value: "hourly", label: "Hourly" }, { value: "fixed", label: "Fixed price" }]} />
               <label className="field"><span>Rate $/hr (blank = default)</span><input name="rate" inputMode="decimal" /></label>
               <label className="field"><span>Fixed price $</span><input name="fixedPrice" inputMode="decimal" /></label>
             </div>
             <h3>Sheet mapping (optional)</h3>
             <div className="fields">
               <label className="field"><span>Sheet tab</span><input name="sheetTab" list="tabs" /></label>
-              <label className="field"><span>Layout</span>
-                <select name="sheetLayout"><option value="standard">Date · Person · Hours · Activity · Notes</option><option value="with-project">… with a Project column</option></select>
-              </label>
+              <ThemedSelect name="sheetLayout" label="Layout" options={LAYOUTS} />
               <label className="field"><span>Project column value</span><input name="sheetProjectValue" /></label>
             </div>
             <div><SubmitButton className="btn pink">Create project</SubmitButton></div>

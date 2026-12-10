@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getDb } from "@/lib/db/client";
 import { addDays, formatShortDate, monthBounds, monthLabel, monthOf } from "@/lib/domain/dates";
 import { formatPct, formatUSD } from "@/lib/domain/money";
-import { SubmitButton } from "@/components/client";
+import { SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, Empty, PageHead, Pill, RangeBar, Toast } from "@/components/ui";
 import { BUSINESS_CATEGORIES, SPENDING_CATEGORIES, listTransactions, monthSummary, spendingByCategory } from "@/lib/services/money";
 import { today as todayFor } from "@/lib/services/settings";
@@ -62,9 +62,7 @@ export default async function SpendingPage({ searchParams }: { searchParams: Pro
                 <label className="field"><span>Amount $</span><input name="amount" inputMode="decimal" required placeholder="12.50" /></label>
                 <label className="field"><span>Where?</span><input name="merchant" required maxLength={120} /></label>
                 <label className="field"><span>Category</span><input name="category" list="cats" required defaultValue="Food & coffee" /></label>
-                <label className="field"><span>Kind</span>
-                  <select name="kind" defaultValue="want"><option value="want">Want</option><option value="need">Need</option><option value="business">Business expense</option></select>
-                </label>
+                <ThemedSelect name="kind" label="Kind" defaultValue="want" options={[{ value: "want", label: "Want" }, { value: "need", label: "Need" }, { value: "business", label: "Business expense" }]} />
               </div>
               <label className="field"><span>Note</span><input name="note" maxLength={300} /></label>
               <datalist id="cats">{[...SPENDING_CATEGORIES, ...BUSINESS_CATEGORIES].map((c) => <option key={c} value={c} />)}</datalist>

@@ -106,27 +106,14 @@ export function ProjectPicker({
   const options = projects.filter((p) => p.workspaceId === ws);
   return (
     <>
-      <label className="field">
-        <span>Workspace</span>
-        <select name={wsName} value={ws} onChange={(e) => setWs(Number(e.target.value))}>
-          {workspaces.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        <span>Project</span>
-        <select name={projName} key={ws} defaultValue={options.some((o) => o.id === defaultProjectId) ? defaultProjectId! : ""}>
-          <option value="">(none)</option>
-          {options.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ThemedSelect name={wsName} label="Workspace" defaultValue={String(ws)} onChange={(v) => setWs(Number(v))} options={workspaces.map((w) => ({ value: String(w.id), label: w.name }))} />
+      <ThemedSelect
+        key={ws}
+        name={projName}
+        label="Project"
+        defaultValue={options.some((o) => o.id === defaultProjectId) ? String(defaultProjectId) : ""}
+        options={[{ value: "", label: "(none)" }, ...options.map((p) => ({ value: String(p.id), label: p.name }))]}
+      />
     </>
   );
 }
@@ -343,9 +330,11 @@ export function ThemedSelect({
   options,
   defaultValue,
   onChange,
+  compact,
 }: {
   name: string;
   label: string;
+  compact?: boolean;
   options: { value: string; label: string }[];
   defaultValue?: string;
   onChange?: (value: string) => void;
@@ -354,9 +343,9 @@ export function ThemedSelect({
   const { open, setOpen, ref } = usePopover();
   const current = options.find((o) => o.value === value);
   return (
-    <div className="field pick" ref={ref}>
-      <span>{label}</span>
-      <button type="button" className="pick-trigger" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <div className={"field pick" + (compact ? " compact" : "")} ref={ref}>
+      {compact ? null : <span>{label}</span>}
+      <button type="button" className="pick-trigger" aria-label={compact ? label : undefined} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="pick-value">{current?.label ?? "Choose…"}</span>
         <Chevron />
       </button>
