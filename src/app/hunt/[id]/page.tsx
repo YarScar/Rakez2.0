@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db/client";
 import { formatShortDate } from "@/lib/domain/dates";
 import { STAGES, STAGE_LABELS } from "@/lib/domain/jobhunt";
-import { SubmitButton, ThemedSelect } from "@/components/client";
+import { DatePicker, SubmitButton, ThemedSelect, TimePicker } from "@/components/client";
 import { Card, PageHead, Pill, Toast } from "@/components/ui";
 import { getApplication, listContacts, listEvents, listInterviews, listResumeVersions } from "@/lib/services/jobhunt";
 import { today as todayFor } from "@/lib/services/settings";
@@ -61,8 +61,8 @@ export default async function ApplicationPage({ params, searchParams }: { params
               <label className="field"><span>Source</span><input name="source" defaultValue={app.source} maxLength={80} /></label>
               <label className="field"><span>Location</span><input name="location" defaultValue={app.location} maxLength={120} /></label>
               <label className="field"><span>Pay</span><input name="salaryNote" defaultValue={app.salaryNote} maxLength={120} /></label>
-              <label className="field"><span>Applied on</span><input type="date" name="appliedOn" defaultValue={app.appliedOn ?? ""} /></label>
-              <label className="field"><span>Follow up on</span><input type="date" name="followUpOn" defaultValue={app.followUpOn ?? ""} /></label>
+              <DatePicker name="appliedOn" label="Applied on" defaultValue={app.appliedOn ?? ""} />
+              <DatePicker name="followUpOn" label="Follow up on" defaultValue={app.followUpOn ?? ""} />
               <ThemedSelect name="contactId" label="Contact" defaultValue={String(app.contactId ?? "")} options={[{ value: "", label: "—" }, ...contacts.map((c) => ({ value: String(c.id), label: `${c.name}${c.company ? ` (${c.company})` : ""}` }))]} />
               <ThemedSelect name="resumeId" label="Resume used" defaultValue={String(app.resumeId ?? "")} options={[{ value: "", label: "—" }, ...resumes.map((r) => ({ value: String(r.id), label: r.name }))]} />
             </div>
@@ -94,8 +94,8 @@ export default async function ApplicationPage({ params, searchParams }: { params
               <form action={addInterviewAction} className="form" style={{ marginTop: 10 }}>
                 <input type="hidden" name="applicationId" value={app.id} />
                 <div className="fields">
-                  <label className="field"><span>Date</span><input type="date" name="scheduledOn" defaultValue={today} required /></label>
-                  <label className="field"><span>Time</span><input type="time" name="scheduledTime" /></label>
+                  <DatePicker name="scheduledOn" label="Date" defaultValue={today} required />
+                  <TimePicker name="scheduledTime" label="Time" />
                   <label className="field"><span>Kind</span><input name="kind" defaultValue="Interview" maxLength={60} /></label>
                 </div>
                 <label className="field"><span>Prep notes</span><textarea name="prepNotes" rows={3} maxLength={8000} /></label>

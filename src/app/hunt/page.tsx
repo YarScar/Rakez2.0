@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { addDays, formatShortDate } from "@/lib/domain/dates";
 import { formatHMM } from "@/lib/domain/duration";
 import { ACTIVE_STAGES, STAGE_LABELS, followUpUrgency, type Stage } from "@/lib/domain/jobhunt";
-import { SubmitButton, ThemedSelect } from "@/components/client";
+import { DatePicker, SubmitButton, ThemedSelect, TimePicker } from "@/components/client";
 import { Card, Empty, PageHead, Pill, Ring, Toast, type Tone } from "@/components/ui";
 import { googleConfigured, isConnected } from "@/lib/integrations/google";
 import { listBlocks } from "@/lib/services/blocks";
@@ -160,7 +160,7 @@ export default async function HuntPage({ searchParams }: { searchParams: Promise
               <input type="hidden" name="workspaceId" value={jh.id} />
               <div className="fields">
                 <label className="field"><span>Title</span><input name="title" required defaultValue="Job applications" maxLength={80} /></label>
-                <label className="field"><span>Starts</span><input type="time" name="startTime" defaultValue="10:00" required /></label>
+                <TimePicker name="startTime" label="Starts" defaultValue="10:00" required />
                 <label className="field"><span>How long?</span><input name="duration" defaultValue="2:00" required /></label>
                 <label className="field"><span>Counts as</span><input name="activity" defaultValue="Applications" maxLength={60} /></label>
               </div>
@@ -180,7 +180,7 @@ export default async function HuntPage({ searchParams }: { searchParams: Promise
             <form action={addNetworkingAction} className="form" style={{ marginTop: 10 }}>
               <div className="fields">
                 <label className="field"><span>Event</span><input name="name" required maxLength={160} /></label>
-                <label className="field"><span>Date</span><input type="date" name="eventDate" defaultValue={today} required /></label>
+                <DatePicker name="eventDate" label="Date" defaultValue={today} required />
                 <label className="field"><span>Where</span><input name="location" maxLength={160} /></label>
                 <label className="field"><span>How long?</span><input name="duration" placeholder="2:00" /></label>
               </div>

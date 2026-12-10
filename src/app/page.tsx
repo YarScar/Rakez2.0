@@ -6,7 +6,7 @@ import { formatUSDWhole } from "@/lib/domain/money";
 import { followUpUrgency } from "@/lib/domain/jobhunt";
 import { Mascot, type Mood } from "@/components/Mascot";
 import { quipFor } from "@/lib/quips";
-import { LiveElapsed, ProjectPicker, SubmitButton, ThemedSelect } from "@/components/client";
+import { ComboInput, LiveElapsed, ProjectPicker, SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, Empty, Pill, RangeBar, Ring, Stat, Toast } from "@/components/ui";
 import { logBlockDoneAction, setTaskStatusAction, startTimerAction, stopTimerAction, addTaskAction } from "./actions";
 import { upcoming } from "@/lib/services/blocks";
@@ -152,17 +152,13 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             <form action={startTimerAction} className="form">
               <div className="fields">
                 <ProjectPicker workspaces={workspaces.filter((w) => w.kind !== "personal")} projects={projects} defaultWorkspaceId={workspaces[0]?.id} />
-                <label className="field">
-                  <span>Activity</span>
-                  <input name="activity" list="activities" required defaultValue="Development" />
-                </label>
+                <ComboInput name="activity" label="Activity" options={[...ACTIVITIES]} required defaultValue="Development" />
               </div>
               <label className="field">
                 <span>Notes (optional)</span>
                 <input name="notes" placeholder="what are we making?" maxLength={1000} />
               </label>
               <div><SubmitButton className="btn pink"><Sticker name="play" /> Start</SubmitButton></div>
-              <datalist id="activities">{ACTIVITIES.map((a) => <option key={a} value={a} />)}</datalist>
             </form>
           )}
         </Card>

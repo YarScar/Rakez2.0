@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db/client";
 import { formatUSD } from "@/lib/domain/money";
-import { SubmitButton, ThemedSelect } from "@/components/client";
+import { ComboInput, SubmitButton, ThemedSelect } from "@/components/client";
 
 const LAYOUTS = [
   { value: "standard", label: "Date · Person · Hours · Activity · Notes" },
@@ -34,7 +34,6 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       <Toast ok={one(sp.ok)} error={one(sp.e)} />
       <PageHead title="🗂️ Projects" sub="Each project can point at a tab in the Inc hour-log sheet so syncing and invoicing just work." />
       {tabNote && <div className="callout" style={{ marginBottom: 18 }}>{tabNote} You can still type a tab name by hand.</div>}
-      <datalist id="tabs">{tabs.map((t) => <option key={t} value={t} />)}</datalist>
 
       <div className="grid cols-2">
         <div className="stack">
@@ -58,7 +57,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                             <div className="fields">
                               <label className="field"><span>Name on invoice</span><input name="invoiceLabel" defaultValue={p.invoiceLabel} required /></label>
                               <label className="field"><span>Rate $/hr (blank = default)</span><input name="rate" defaultValue={p.rateCents !== null ? (p.rateCents / 100).toFixed(2) : ""} inputMode="decimal" /></label>
-                              <label className="field"><span>Sheet tab</span><input name="sheetTab" list="tabs" defaultValue={p.sheetTab ?? ""} /></label>
+                              <ComboInput name="sheetTab" label="Sheet tab" options={tabs} defaultValue={p.sheetTab ?? ""} />
                               <ThemedSelect name="sheetLayout" label="Sheet layout" defaultValue={p.sheetLayout} options={LAYOUTS} />
                               <label className="field"><span>Project column value</span><input name="sheetProjectValue" defaultValue={p.sheetProjectValue ?? ""} /></label>
                               <ThemedSelect name="status" label="Status" defaultValue={p.status} options={[{ value: "active", label: "Active" }, { value: "paused", label: "Paused" }, { value: "done", label: "Done" }]} />
@@ -88,7 +87,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
             </div>
             <h3>Sheet mapping (optional)</h3>
             <div className="fields">
-              <label className="field"><span>Sheet tab</span><input name="sheetTab" list="tabs" /></label>
+              <ComboInput name="sheetTab" label="Sheet tab" options={tabs} />
               <ThemedSelect name="sheetLayout" label="Layout" options={LAYOUTS} />
               <label className="field"><span>Project column value</span><input name="sheetProjectValue" /></label>
             </div>

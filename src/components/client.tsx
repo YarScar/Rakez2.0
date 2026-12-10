@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Icon, type IconName } from "./Icons";
 import { withIcons } from "@/components/Sticker";
@@ -237,6 +237,12 @@ const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "Ju
 function usePopover() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const [flip, setFlip] = useState(false);
+  // If the popup would run off the right edge of the window, hang it from the field's right edge instead.
+  useLayoutEffect(() => {
+    const pop = open ? ref.current?.querySelector(".pick-pop") : null;
+    setFlip(!!pop && pop.getBoundingClientRect().right > window.innerWidth - 8);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => {
@@ -252,7 +258,7 @@ function usePopover() {
       document.removeEventListener("keydown", esc);
     };
   }, [open]);
-  return { open, setOpen, ref };
+  return { open, setOpen, ref, flip };
 }
 
 const Chevron = () => (
@@ -265,7 +271,7 @@ const Chevron = () => (
 export function MonthPicker({ name, defaultValue, label = "Month" }: { name: string; defaultValue: string; label?: string }) {
   const [value, setValue] = useState(defaultValue);
   const [viewYear, setViewYear] = useState(Number(defaultValue.slice(0, 4)));
-  const { open, setOpen, ref } = usePopover();
+  const { open, setOpen, ref, flip } = usePopover();
   const [y, m] = value.split("-");
   const monthIndex = Number(m) - 1;
   return (
@@ -288,7 +294,7 @@ export function MonthPicker({ name, defaultValue, label = "Month" }: { name: str
       </button>
       <input type="hidden" name={name} value={value} />
       {open ? (
-        <div className="pick-pop" role="dialog" aria-label={`Choose ${label.toLowerCase()}`}>
+        <div className={"pick-pop" + (flip ? " flip" : "")} role="dialog" aria-label={`Choose ${label.toLowerCase()}`}>
           <div className="pick-head">
             <button type="button" className="pick-step" aria-label="Previous year" onClick={() => setViewYear(viewYear - 1)}>
               ‹
@@ -323,6 +329,245 @@ export function MonthPicker({ name, defaultValue, label = "Month" }: { name: str
   );
 }
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const isoOf = (y: number, m: number, d: number) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
+const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+/** A date picker that matches the theme (the browser's own is a white popup). Submits YYYY-MM-DD under `name`, or "" for no date. */
+export function DatePicker({
+  name,
+  label,
+  defaultValue,
+  value: controlled,
+  onChange,
+  required,
+  compact,
+  placeholder = "Pick a date",
+}: {
+  name: string;
+  label: string;
+  defaultValue?: string;
+  value?: string;
+  onChange?: (value: string) => void;
+  required?: boolean;
+  compact?: boolean;
+  placeholder?: string;
+}) {
+  const [inner, setInner] = useState(defaultValue ?? "");
+  const value = controlled ?? inner;
+  const [view, setView] = useState<{ y: number; m: number }>(() => {
+    const [y, m] = (value || "").split("-").map(Number);
+    return y && m ? { y, m: m - 1 } : { y: 2000, m: 0 };
+  });
+  const { open, setOpen, ref, flip } = usePopover();
+  const set = (v: string) => {
+    setInner(v);
+    onChange?.(v);
+    setOpen(false);
+  };
+  const shown = value ? new Date(`${value}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : placeholder;
+  const first = new Date(view.y, view.m, 1).getDay();
+  const days = new Date(view.y, view.m + 1, 0).getDate();
+  const cells: (number | null)[] = [...Array<null>(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+  const step = (by: number) => {
+    const d = new Date(view.y, view.m + by, 1);
+    setView({ y: d.getFullYear(), m: d.getMonth() });
+  };
+  return (
+    <div className={"field pick" + (compact ? " compact" : "")} ref={ref}>
+      {compact ? null : <span>{label}</span>}
+      <button
+        type="button"
+        className="pick-trigger"
+        aria-label={compact ? label : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => {
+          if (!open) {
+            const [y, m] = (value || "").split("-").map(Number);
+            const now = new Date();
+            setView(y && m ? { y, m: m - 1 } : { y: now.getFullYear(), m: now.getMonth() });
+          }
+          setOpen(!open);
+        }}
+      >
+        <span className="pick-value" style={value ? undefined : { opacity: 0.6 }}>{shown}</span>
+        <Chevron />
+      </button>
+      <input type="hidden" name={name} value={value} />
+      {open ? (
+        <div className={"pick-pop pick-cal" + (flip ? " flip" : "")} role="dialog" aria-label={`Choose ${label.toLowerCase()}`}>
+          <div className="pick-head">
+            <button type="button" className="pick-step" aria-label="Previous month" onClick={() => step(-1)}>‹</button>
+            <b>{MONTH_NAMES[view.m]?.slice(0, 3)} {view.y}</b>
+            <button type="button" className="pick-step" aria-label="Next month" onClick={() => step(1)}>›</button>
+          </div>
+          <div className="pick-week" aria-hidden>{WEEKDAYS.map((d) => <i key={d}>{d}</i>)}</div>
+          <div className="pick-days">
+            {cells.map((d, i) =>
+              d === null ? (
+                <span key={`e${i}`} />
+              ) : (
+                <button key={d} type="button" className="pick-opt pick-day" aria-pressed={isoOf(view.y, view.m, d) === value} onClick={() => set(isoOf(view.y, view.m, d))}>
+                  {d}
+                </button>
+              ),
+            )}
+          </div>
+          <div className="pick-foot">
+            {required ? <span /> : <button type="button" className="pick-link" onClick={() => set("")}>Clear</button>}
+            <button
+              type="button"
+              className="pick-link"
+              onClick={() => {
+                const n = new Date();
+                set(isoOf(n.getFullYear(), n.getMonth(), n.getDate()));
+              }}
+            >
+              Today
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** A time picker that matches the theme. Submits HH:MM (24-hour) under `name`, or "" for no time. */
+export function TimePicker({
+  name,
+  label,
+  defaultValue,
+  required,
+}: {
+  name: string;
+  label: string;
+  defaultValue?: string;
+  required?: boolean;
+}) {
+  const init = (() => {
+    const [h, m] = (defaultValue ?? "").split(":").map(Number);
+    if (defaultValue && h !== undefined && !Number.isNaN(h)) return { h: h % 12 === 0 ? 12 : h % 12, m: m ?? 0, pm: h >= 12 };
+    return { h: null as number | null, m: 0, pm: false };
+  })();
+  const [h, setH] = useState<number | null>(init.h);
+  const [min, setMin] = useState(init.m);
+  const [pm, setPm] = useState(init.pm);
+  const { open, setOpen, ref, flip } = usePopover();
+  const value = h === null ? "" : `${pad2((h % 12) + (pm ? 12 : 0))}:${pad2(min)}`;
+  const shown = h === null ? "Pick a time" : `${h}:${pad2(min)} ${pm ? "PM" : "AM"}`;
+  return (
+    <div className="field pick" ref={ref}>
+      <span>{label}</span>
+      <button type="button" className="pick-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="pick-value" style={h === null ? { opacity: 0.6 } : undefined}>{shown}</span>
+        <Chevron />
+      </button>
+      <input type="hidden" name={name} value={value} />
+      {open ? (
+        <div className={"pick-pop pick-time" + (flip ? " flip" : "")} role="dialog" aria-label={`Choose ${label.toLowerCase()}`}>
+          <div className="pick-ampm">
+            {[false, true].map((p) => (
+              <button key={String(p)} type="button" className="pick-opt" aria-pressed={pm === p} onClick={() => { setPm(p); if (h === null) setH(9); }}>
+                {p ? "PM" : "AM"}
+              </button>
+            ))}
+          </div>
+          <div className="pick-sub">Hour</div>
+          <div className="pick-grid four">
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+              <button key={n} type="button" className="pick-opt" aria-pressed={h === n} onClick={() => setH(n)}>{n}</button>
+            ))}
+          </div>
+          <div className="pick-sub">Minute</div>
+          <div className="pick-grid four">
+            {Array.from({ length: 12 }, (_, i) => i * 5).map((n) => (
+              <button
+                key={n}
+                type="button"
+                className="pick-opt"
+                aria-pressed={h !== null && min === n}
+                onClick={() => {
+                  setMin(n);
+                  if (h === null) setH(9);
+                  setOpen(false);
+                }}
+              >
+                {pad2(n)}
+              </button>
+            ))}
+          </div>
+          <div className="pick-foot">
+            {required ? <span /> : <button type="button" className="pick-link" onClick={() => { setH(null); setMin(0); setOpen(false); }}>Clear</button>}
+            <button type="button" className="pick-link" onClick={() => setOpen(false)}>Done</button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** A text box with themed suggestions (the browser's datalist is a white popup). You can still type anything. */
+export function ComboInput({
+  name,
+  label,
+  options,
+  defaultValue,
+  required,
+  maxLength,
+}: {
+  name: string;
+  label: string;
+  options: string[];
+  defaultValue?: string;
+  required?: boolean;
+  maxLength?: number;
+}) {
+  const [text, setText] = useState(defaultValue ?? "");
+  const [typed, setTyped] = useState(false);
+  const { open, setOpen, ref, flip } = usePopover();
+  const q = text.trim().toLowerCase();
+  const shown = typed && q ? options.filter((o) => o.toLowerCase().includes(q) && o.toLowerCase() !== q) : options.filter((o) => o !== text);
+  return (
+    <div className="field pick combo" ref={ref}>
+      <span>{label}</span>
+      <input
+        name={name}
+        value={text}
+        required={required}
+        maxLength={maxLength}
+        autoComplete="off"
+        onFocus={() => setOpen(true)}
+        onChange={(e) => {
+          setText(e.target.value);
+          setTyped(true);
+          setOpen(true);
+        }}
+      />
+      {open && shown.length ? (
+        <div className={"pick-pop pick-list" + (flip ? " flip" : "")} role="listbox" aria-label={label}>
+          {shown.map((o) => (
+            <button
+              key={o}
+              type="button"
+              role="option"
+              aria-selected={o === text}
+              className="pick-opt"
+              onClick={() => {
+                setText(o);
+                setTyped(false);
+                setOpen(false);
+              }}
+            >
+              {o}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** A dropdown that matches the theme instead of the browser's grey list. Submits the chosen value under `name`. */
 export function ThemedSelect({
   name,
@@ -340,7 +585,7 @@ export function ThemedSelect({
   onChange?: (value: string) => void;
 }) {
   const [value, setValue] = useState(defaultValue ?? options[0]?.value ?? "");
-  const { open, setOpen, ref } = usePopover();
+  const { open, setOpen, ref, flip } = usePopover();
   const current = options.find((o) => o.value === value);
   return (
     <div className={"field pick" + (compact ? " compact" : "")} ref={ref}>
@@ -351,7 +596,7 @@ export function ThemedSelect({
       </button>
       <input type="hidden" name={name} value={value} />
       {open ? (
-        <div className="pick-pop pick-list" role="listbox" aria-label={label}>
+        <div className={"pick-pop pick-list" + (flip ? " flip" : "")} role="listbox" aria-label={label}>
           {options.map((o) => (
             <button
               key={o.value}

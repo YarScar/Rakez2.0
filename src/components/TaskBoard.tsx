@@ -7,7 +7,7 @@ import type { Project, Workspace } from "@/lib/services/workspaces";
 import { deleteTaskAction, moveTaskAction, setTaskStatusAction, updateTaskAction } from "@/app/actions";
 import { Empty, Pill, type Tone } from "./ui";
 import { Sticker, withIcons } from "./Sticker";
-import { SubmitButton, ThemedSelect } from "./client";
+import { DatePicker, SubmitButton, ThemedSelect } from "./client";
 
 const PRIORITY = { 1: "high", 2: "normal", 3: "low" } as const;
 const LANES: { key: TaskStatus; title: string; tone: Tone }[] = [
@@ -283,10 +283,7 @@ function TaskEditor({
             <ThemedSelect key={ws} name="projectId" label="Project" options={projectOptions} defaultValue={keepProject ? String(task.projectId) : ""} />
             <ThemedSelect name="priority" label="Priority" options={[{ value: "1", label: "High" }, { value: "2", label: "Normal" }, { value: "3", label: "Low" }]} defaultValue={String(task.priority)} />
             <ThemedSelect name="status" label="Status" options={STATUS_OPTIONS} defaultValue={task.status} />
-            <label className="field">
-              <span>Due</span>
-              <input type="date" name="dueDate" value={due} onChange={(e) => setDue(e.target.value)} />
-            </label>
+            <DatePicker name="dueDate" label="Due" value={due} onChange={setDue} />
             <div className="field">
               <span>&nbsp;</span>
               <button type="button" className="btn sm ghost" onClick={() => setDue("")} disabled={!due}>No due date</button>

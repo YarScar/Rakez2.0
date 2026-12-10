@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getDb } from "@/lib/db/client";
 import { addDays, endOfWeek, formatLongDate, isIsoDate, monthBounds, monthLabel, monthOf, startOfWeek, formatShortDate } from "@/lib/domain/dates";
 import { formatHMM } from "@/lib/domain/duration";
-import { CopyButton, ProjectPicker, SubmitButton } from "@/components/client";
+import { ComboInput, CopyButton, DatePicker, ProjectPicker, SubmitButton } from "@/components/client";
 import { Card, Empty, PageHead, Pill, Toast } from "@/components/ui";
 import { getSettings, today as todayFor } from "@/lib/services/settings";
 import { ACTIVITIES, JOBHUNT_ACTIVITIES, copyPasteBlock, listEntries, secondsByActivity, secondsByProject, secondsByWorkspace } from "@/lib/services/time";
@@ -62,15 +62,14 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
               <input type="hidden" name="back" value={here} />
               <div className="fields">
                 <ProjectPicker workspaces={workspaces} projects={projects} defaultWorkspaceId={workspaces[0]?.id} />
-                <label className="field"><span>Activity</span><input name="activity" list="act-list" required defaultValue="Development" /></label>
-                <label className="field"><span>Date</span><input type="date" name="workDate" defaultValue={today} required /></label>
+                <ComboInput name="activity" label="Activity" options={[...ACTIVITIES, ...JOBHUNT_ACTIVITIES]} required defaultValue="Development" />
+                <DatePicker name="workDate" label="Date" defaultValue={today} required />
                 <label className="field"><span>How long?</span><input name="duration" placeholder="1:30 or 1.5 or 90m" required /></label>
               </div>
               <div className="fields">
                 <label className="field"><span>Notes</span><input name="notes" maxLength={1000} placeholder="what did you do?" /></label>
                 <label className="field"><span>Invoice tag (optional)</span><input name="tag" maxLength={60} placeholder="e.g. Figma Facilitation" /></label>
               </div>
-              <datalist id="act-list">{[...ACTIVITIES, ...JOBHUNT_ACTIVITIES].map((a) => <option key={a} value={a} />)}</datalist>
               <div><SubmitButton className="btn pink">Save entry</SubmitButton></div>
             </form>
           </Card>
@@ -103,7 +102,7 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
                               <input type="hidden" name="back" value={here} />
                               <div className="fields">
                                 <label className="field"><span>Activity</span><input name="activity" defaultValue={e.activity} required /></label>
-                                <label className="field"><span>Date</span><input type="date" name="workDate" defaultValue={e.workDate} required /></label>
+                                <DatePicker name="workDate" label="Date" defaultValue={e.workDate} required />
                                 <label className="field"><span>How long?</span><input name="duration" defaultValue={formatHMM(e.durationSec)} required /></label>
                               </div>
                               <label className="field"><span>Notes</span><input name="notes" defaultValue={e.notes} maxLength={1000} /></label>

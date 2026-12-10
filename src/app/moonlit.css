@@ -445,3 +445,24 @@ div.field.pick > span { padding-left: 4px; }
 .field.pick.compact { display: inline-block; width: auto; }
 .field.pick.compact .pick-trigger { padding: 3px 10px; font-size: .84rem; gap: 6px; min-width: 7.5em; }
 .field.pick.compact .pick-pop { min-width: 11em; }
+
+/* ---------- themed date / time pickers and suggestion lists ---------- */
+.pick-cal { min-width: 296px; right: auto; left: 0; }
+.pick-cal .pick-head b { font-size: 1.3rem; }
+.pick-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 6px; text-align: center; }
+.pick-week i { font-style: normal; font-weight: 800; font-size: .74rem; color: #b79cf2; letter-spacing: .04em; }
+.pick-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.pick-day { padding: 8px 0; border-radius: 12px; font-size: .92rem; }
+.pick-foot { display: flex; justify-content: space-between; margin-top: 12px; }
+.pick-link { font: inherit; font-weight: 800; font-size: .9rem; background: none; border: 0; color: #ffd45e; cursor: pointer; padding: 4px 6px; border-radius: 8px; text-decoration: underline; text-underline-offset: 3px; }
+.pick-link:hover, .pick-link:focus-visible { color: #ffd1e8; outline: none; }
+.pick-time { min-width: 270px; right: auto; left: 0; }
+.pick-ampm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.pick-sub { font-family: var(--font-hand); font-size: 1.05rem; color: #ffd1e8; margin: 8px 0 4px 2px; }
+.pick-grid.four { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pick-grid.four .pick-opt { padding: 8px 0; }
+.combo .pick-pop { min-width: 100%; }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.pick-pop.flip { left: auto; right: 0; }
+.title-cat { width: 1.9em; height: 1.65em; flex: 0 0 auto; margin-right: .25em; vertical-align: middle; overflow: visible; filter: drop-shadow(2px 3px 0 rgb(46 17 70 / .25)); }

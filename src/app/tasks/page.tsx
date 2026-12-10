@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getDb } from "@/lib/db/client";
-import { ProjectPicker, SubmitButton, ThemedSelect } from "@/components/client";
+import { DatePicker, ProjectPicker, SubmitButton, ThemedSelect } from "@/components/client";
 import { TaskBoard } from "@/components/TaskBoard";
 import { Card, PageHead, Toast } from "@/components/ui";
 import { today as todayFor } from "@/lib/services/settings";
@@ -41,7 +41,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           <div className="fields">
             <label className="field" style={{ gridColumn: "span 2" }}><span>What needs doing?</span><input name="title" required maxLength={200} /></label>
             <ProjectPicker workspaces={workspaces} projects={projects} defaultWorkspaceId={filter?.id ?? workspaces[0]?.id} />
-            <label className="field"><span>Due</span><input type="date" name="dueDate" /></label>
+            <DatePicker name="dueDate" label="Due" />
             <ThemedSelect name="priority" label="Priority" defaultValue="2" options={[{ value: "1", label: "High" }, { value: "2", label: "Normal" }, { value: "3", label: "Low" }]} />
           </div>
           <label className="field"><span>Notes</span><input name="notes" maxLength={4000} /></label>

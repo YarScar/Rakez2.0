@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getDb } from "@/lib/db/client";
 import { formatLongDate, isIsoDate, monthBounds, monthOf } from "@/lib/domain/dates";
 import { formatHMM } from "@/lib/domain/duration";
-import { DayToggle, SubmitButton } from "@/components/client";
+import { DatePicker, DayToggle, SubmitButton } from "@/components/client";
 import { Card, Empty, PageHead, Pill, Toast } from "@/components/ui";
 import { getSheetsClient } from "@/lib/integrations/google";
 import { getSettings, today as todayFor } from "@/lib/services/settings";
@@ -66,8 +66,8 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
 
       <Card tone="butter" style={{ marginBottom: 22 }}>
         <form className="row" action="/sync" method="get">
-          <label className="field"><span>From</span><input type="date" name="from" defaultValue={from} /></label>
-          <label className="field"><span>To</span><input type="date" name="to" defaultValue={to} /></label>
+          <DatePicker name="from" label="From" defaultValue={from} />
+          <DatePicker name="to" label="To" defaultValue={to} />
           <div style={{ alignSelf: "end" }}><button className="btn sm">Show</button></div>
         </form>
       </Card>

@@ -94,3 +94,43 @@ export function LoafCat({ className }: { className?: string }) {
     </svg>
   );
 }
+
+const GREEN = "#7ed96a";
+const GREEN_EDGE = "#3fae4c";
+const LIME = "#9be34d";
+
+/** The money cat: the star cat in sunglasses, lounging on a pile of cash. Used as the Money page icon. */
+export function MoneyCat({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 -4 120 104" className={className} aria-hidden fill="none" stroke={LINE} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+      {/* dollar signs */}
+      <text x="96" y="22" fontSize="24" fontWeight="900" fill={LIME} stroke={GREEN_EDGE} strokeWidth="1" fontFamily="var(--font-display), serif">$</text>
+      <text x="2" y="86" fontSize="22" fontWeight="900" fill={LIME} stroke={GREEN_EDGE} strokeWidth="1" fontFamily="var(--font-display), serif">$</text>
+      {/* loose bills */}
+      <g stroke={GREEN_EDGE} strokeWidth="2.600" fill="#8fe07a">
+        <path d="M6 54 l24 -6 4 18 -24 6 Z" />
+        <path d="M84 52 l24 6 -4 18 -24 -6 Z" />
+        <path d="M16 90 l14 -3 2 8 -14 3 Z" />
+      </g>
+      <text x="14" y="64" fontSize="13" fontWeight="900" fill={GREEN_EDGE} stroke="none" transform="rotate(-14 20 60)" fontFamily="var(--font-display), serif">$</text>
+      <text x="90" y="72" fontSize="13" fontWeight="900" fill={GREEN_EDGE} stroke="none" transform="rotate(14 96 68)" fontFamily="var(--font-display), serif">$</text>
+      {/* the cat, sitting up */}
+      <path d="M44 88 Q40 66 60 64 Q80 66 76 88 Q68 93 60 93 Q52 93 44 88 Z" fill={WHITE} />
+      <path d="M44 74 Q34 68 30 62 M76 74 Q86 68 90 62" strokeWidth="5" stroke={LINE} />
+      <path d="M44 74 Q34 68 30 62 M76 74 Q86 68 90 62" strokeWidth="2" stroke={WHITE} />
+      <g transform="translate(21 8) scale(.6)" strokeWidth="6">
+        <path d="M22 50 L25 20 Q26 15 31 18 L48 30 Q65 25 82 30 L99 18 Q104 15 105 20 L108 50 Q114 66 104 78 Q92 90 65 90 Q38 90 26 78 Q16 66 22 50 Z" fill={WHITE} />
+        <path d="M55 33 v10 M65 31 v13 M75 33 v10" stroke={STRIPE} strokeWidth="8" opacity=".85" />
+        <path d="M17 60 l-14 -4 M17 70 l-14 4 M113 60 l14 -4 M113 70 l14 4" strokeWidth="5" />
+        <rect x="31" y="53" width="27" height="17" rx="8" fill={LINE} />
+        <rect x="72" y="53" width="27" height="17" rx="8" fill={LINE} />
+        <path d="M58 58 h14" />
+        <path d="M37 57 l7 0 M78 57 l7 0" stroke="#8d8798" strokeWidth="4" />
+        <path d="M57 76 q8 14 16 0 Z" fill={BLUSH} strokeWidth="4.600" />
+      </g>
+      {/* the pile of cash */}
+      <path d="M12 88 Q8 74 28 74 Q44 70 60 77 Q82 70 98 76 Q112 84 104 94 Q98 102 80 99 L32 101 Q14 101 12 88 Z" fill={GREEN} stroke={GREEN_EDGE} strokeWidth="3.400" />
+      <ellipse cx="58" cy="88" rx="30" ry="6" fill="#a6e68f" stroke="none" opacity=".85" />
+    </svg>
+  );
+}

@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { addDays, monthLabel, monthOf } from "@/lib/domain/dates";
 import { formatHMM } from "@/lib/domain/duration";
 import { formatUSD } from "@/lib/domain/money";
-import { SubmitButton, ThemedSelect } from "@/components/client";
+import { DatePicker, SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, Empty, PageHead, Pill, Toast } from "@/components/ui";
 import { listInvoices } from "@/lib/services/invoices";
 import { getSettings, today as todayFor } from "@/lib/services/settings";
@@ -57,7 +57,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                 {inv.status !== "paid" && (
                   <form action={markInvoicePaidAction} className="row">
                     <input type="hidden" name="id" value={inv.id} />
-                    <input type="date" name="paidOn" defaultValue={today} aria-label="Paid on" style={{ width: 150, padding: "3px 8px" }} />
+                    <DatePicker name="paidOn" label="Paid on" defaultValue={today} compact required />
                     <SubmitButton className="btn sm mint" pendingText="…">Mark paid</SubmitButton>
                   </form>
                 )}

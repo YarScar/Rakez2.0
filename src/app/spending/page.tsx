@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getDb } from "@/lib/db/client";
 import { addDays, formatShortDate, monthBounds, monthLabel, monthOf } from "@/lib/domain/dates";
 import { formatPct, formatUSD } from "@/lib/domain/money";
-import { SubmitButton, ThemedSelect } from "@/components/client";
+import { ComboInput, DatePicker, SubmitButton, ThemedSelect } from "@/components/client";
 import { Card, Empty, PageHead, Pill, RangeBar, Toast } from "@/components/ui";
 import { BUSINESS_CATEGORIES, SPENDING_CATEGORIES, listTransactions, monthSummary, spendingByCategory } from "@/lib/services/money";
 import { today as todayFor } from "@/lib/services/settings";
@@ -58,14 +58,13 @@ export default async function SpendingPage({ searchParams }: { searchParams: Pro
             <form action={addTransactionAction} className="form">
               <input type="hidden" name="back" value={here} />
               <div className="fields">
-                <label className="field"><span>Date</span><input type="date" name="occurredOn" defaultValue={today} required /></label>
+                <DatePicker name="occurredOn" label="Date" defaultValue={today} required />
                 <label className="field"><span>Amount $</span><input name="amount" inputMode="decimal" required placeholder="12.50" /></label>
                 <label className="field"><span>Where?</span><input name="merchant" required maxLength={120} /></label>
-                <label className="field"><span>Category</span><input name="category" list="cats" required defaultValue="Food & coffee" /></label>
+                <ComboInput name="category" label="Category" options={[...SPENDING_CATEGORIES, ...BUSINESS_CATEGORIES]} required defaultValue="Food & coffee" />
                 <ThemedSelect name="kind" label="Kind" defaultValue="want" options={[{ value: "want", label: "Want" }, { value: "need", label: "Need" }, { value: "business", label: "Business expense" }]} />
               </div>
               <label className="field"><span>Note</span><input name="note" maxLength={300} /></label>
-              <datalist id="cats">{[...SPENDING_CATEGORIES, ...BUSINESS_CATEGORIES].map((c) => <option key={c} value={c} />)}</datalist>
               <div><SubmitButton className="btn pink">Save</SubmitButton></div>
               <p className="tiny muted">Business expenses lower your taxable profit, so they don&apos;t count against your 20–30%.</p>
             </form>
