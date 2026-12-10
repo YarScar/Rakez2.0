@@ -1,93 +1,83 @@
 export type Mood = "happy" | "sleepy" | "party" | "focus";
 
+// The pink cat: a soft pink blob with a thick black outline, a pink bow, dot eyes and a tiny "w" mouth.
+const LINE = "#14051f";
+const PINK = "#ffd6e8";
+const PINK_DEEP = "#ff9ec7";
+const BOW = "#f56fa8";
+
 /**
- * "Miso", the house cat. Hand-drawn-ish SVG that follows the palette in light and dark.
- * Same props as the old mascot, so every page that used it just got a cat.
+ * The house cat, drawn as a chunky pink blob. Same props as before, so every page that shows the
+ * mascot (sidebar, Today, Paw breaks, login) gets the pink cat. `.tail` wags and `.blink` blinks via CSS.
  */
 export function Mascot({ mood = "happy", className }: { mood?: Mood; className?: string }) {
-  const L = "#2e1146"; // soft indigo line work
-  const FUR = "#c3a2f7";
-  const SPOT = "#ffd1e8";
-  const ROSE = "#ff8fc4";
   return (
-    <svg viewBox="0 -14 130 138" className={className} role="img" aria-label={`Miso the cat looks ${mood}`} fill="none" stroke={L} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ overflow: "visible" }}>
-      <ellipse cx="64" cy="117" rx="36" ry="4" fill="#000" opacity=".22" stroke="none" />
-      {/* tail curling up */}
-      <path className="tail" d="M88 108 C118 112 122 78 106 70 C100 67 96 73 101 76" stroke={L} strokeWidth="11" />
-      <path className="tail" d="M88 108 C118 112 122 78 106 70 C100 67 96 73 101 76" stroke={FUR} strokeWidth="6.600" />
-      {/* body */}
-      <path d="M36 113 C28 92 40 74 64 74 C88 74 100 92 92 113 Z" fill={FUR} />
-      <path d="M44 88 c4 -6 12 -6 15 0 c-3 6 -12 7 -15 0Z" fill={SPOT} stroke="none" />
-      <path d="M52 112 v-12 M76 112 v-12" strokeWidth="1.800" opacity=".5" />
-      {/* paws */}
-      <ellipse cx="53" cy="113" rx="8" ry="4.200" fill={FUR} />
-      <ellipse cx="75" cy="113" rx="8" ry="4.200" fill={FUR} />
-      {/* ears */}
-      <path d="M30 46 C26 32 28 20 34 14 C44 16 52 22 56 30 Z" fill={FUR} />
-      <path d="M98 46 C102 32 100 20 94 14 C84 16 76 22 72 30 Z" fill={FUR} />
-      <path d="M34 34 C34 28 36 24 38 22 C43 23 47 26 49 30 Z" fill={ROSE} stroke="none" />
-      <path d="M94 34 C94 28 92 24 90 22 C85 23 81 26 79 30 Z" fill={ROSE} stroke="none" />
-      {/* head: wide and round */}
-      <ellipse cx="64" cy="56" rx="38" ry="31" fill={FUR} />
-      <path d="M44 32 C50 30 56 31 58 36 C52 40 46 38 44 32Z" fill={SPOT} stroke="none" />
+    <svg viewBox="0 -14 130 138" className={className} role="img" aria-label={`The pink cat looks ${mood}`} fill="none" stroke={LINE} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" style={{ overflow: "visible" }}>
+      <ellipse cx="64" cy="112" rx="40" ry="4" fill="#000" opacity=".18" stroke="none" />
+      {/* tail */}
+      <path className="tail" d="M104 94 C126 96 128 66 114 64" stroke={LINE} strokeWidth="11" />
+      <path className="tail" d="M104 94 C126 96 128 66 114 64" stroke={PINK} strokeWidth="5" />
+      {/* little feet */}
+      <ellipse cx="40" cy="104" rx="10" ry="6.500" fill={PINK} />
+      <ellipse cx="88" cy="104" rx="10" ry="6.500" fill={PINK} />
+      {/* one big soft body-and-head blob with two ears */}
+      <path d="M20 44 L22 16 L46 29 Q65 23 84 29 L108 16 L110 44 Q122 66 110 88 Q106 104 90 104 L38 104 Q22 104 18 88 Q6 66 20 44 Z" fill={PINK} />
+      {/* inner ears */}
+      <path d="M26 30 L27 23 L37 29 Z M104 30 L103 23 L93 29 Z" fill={PINK_DEEP} stroke="none" />
       {/* blush */}
-      <ellipse cx="40" cy="66" rx="7" ry="4.600" fill={ROSE} stroke="none" opacity=".55" />
-      <ellipse cx="88" cy="66" rx="7" ry="4.600" fill={ROSE} stroke="none" opacity=".55" />
+      <ellipse cx="34" cy="70" rx="8" ry="5" fill={PINK_DEEP} stroke="none" opacity=".65" />
+      <ellipse cx="96" cy="70" rx="8" ry="5" fill={PINK_DEEP} stroke="none" opacity=".65" />
       {/* eyes */}
       {mood === "sleepy" ? (
         <>
-          <path d="M42 58 q7 6 14 0 M72 58 q7 6 14 0" strokeWidth="2.600" />
-          <text x="100" y="22" fontFamily="var(--font-hand)" fontSize="22" fill="#ffd1e8" stroke="none">z</text>
-          <text x="110" y="8" fontFamily="var(--font-hand)" fontSize="16" fill="#ffd1e8" stroke="none">z</text>
+          <path d="M40 60 q7 6 14 0 M76 60 q7 6 14 0" strokeWidth="3" />
+          <text x="108" y="14" fontFamily="var(--font-hand)" fontSize="22" fill={PINK} stroke="none">z</text>
+          <text x="118" y="0" fontFamily="var(--font-hand)" fontSize="15" fill={PINK} stroke="none">z</text>
         </>
       ) : mood === "party" ? (
         <>
-          <path d="M49 52 l1.800 4 4.200.5 -3.200 2.900 1 4.200 -3.800 -2.200 -3.800 2.200 1 -4.200 -3.200 -2.900 4.200 -.5 z M79 52 l1.800 4 4.200.5 -3.200 2.900 1 4.200 -3.800 -2.200 -3.800 2.200 1 -4.200 -3.200 -2.900 4.200 -.5 z" fill="#ffd45e" strokeWidth="1.200" transform="translate(-1 0)" />
-          <path d="M50 28 L64 -12 L78 28 Z" fill="#3f3597" />
-          <circle cx="64" cy="-12" r="4" fill="#ffd45e" strokeWidth="1.800" />
-          <path d="M54 16 l20 -2 M58 6 l11 -1" stroke="#ffd1e8" strokeWidth="1.800" />
+          <path d="M47 53 l2 4.500 4.800.6 -3.600 3.300 1.100 4.700 -4.300 -2.500 -4.300 2.500 1.100 -4.700 -3.600 -3.300 4.800 -.6 z M83 53 l2 4.500 4.800.6 -3.600 3.300 1.100 4.700 -4.300 -2.500 -4.300 2.500 1.100 -4.700 -3.600 -3.300 4.800 -.6 z" fill="#ffd45e" strokeWidth="1.600" transform="translate(-2 0)" />
+          <path d="M50 28 L65 -12 L80 28 Z" fill="#8b6df0" />
+          <circle cx="65" cy="-12" r="4.500" fill="#ffd45e" strokeWidth="2" />
+          <path d="M55 16 l21 -2 M59 6 l12 -1" stroke={PINK} strokeWidth="2.200" />
         </>
       ) : mood === "focus" ? (
         <>
-          <circle cx="50" cy="57" r="9.500" fill="#ffd1e8" fillOpacity=".3" strokeWidth="2.200" />
-          <circle cx="78" cy="57" r="9.500" fill="#ffd1e8" fillOpacity=".3" strokeWidth="2.200" />
-          <path d="M59.500 56 h9" strokeWidth="2.200" />
-          <circle cx="50" cy="58" r="3.200" fill={L} stroke="none" />
-          <circle cx="78" cy="58" r="3.200" fill={L} stroke="none" />
+          <circle cx="47" cy="58" r="11" fill="#fff" fillOpacity=".45" strokeWidth="2.600" />
+          <circle cx="83" cy="58" r="11" fill="#fff" fillOpacity=".45" strokeWidth="2.600" />
+          <path d="M58 57 h14" strokeWidth="2.600" />
+          <circle cx="47" cy="59" r="3.400" fill={LINE} stroke="none" />
+          <circle cx="83" cy="59" r="3.400" fill={LINE} stroke="none" />
         </>
       ) : (
         <>
-          <ellipse className="blink" cx="50" cy="57" rx="5.600" ry="6.600" fill={L} stroke="none" />
-          <ellipse className="blink" cx="78" cy="57" rx="5.600" ry="6.600" fill={L} stroke="none" />
-          <circle cx="52" cy="54.600" r="2.200" fill="#ffd1e8" stroke="none" />
-          <circle cx="80" cy="54.600" r="2.200" fill="#ffd1e8" stroke="none" />
-          <circle cx="48.200" cy="59.600" r="1" fill="#ffd1e8" stroke="none" />
-          <circle cx="76.200" cy="59.600" r="1" fill="#ffd1e8" stroke="none" />
+          <ellipse className="blink" cx="46" cy="58" rx="3.800" ry="4.400" fill={LINE} stroke="none" />
+          <ellipse className="blink" cx="84" cy="58" rx="3.800" ry="4.400" fill={LINE} stroke="none" />
         </>
       )}
-      {/* nose + smile */}
-      <path d="M61 66 h6 l-3 3 Z" fill={ROSE} strokeWidth="1.600" />
-      <path d="M64 69 q-1 4.600 -6 3.600 M64 69 q1 4.600 6 3.600" strokeWidth="2" />
-      {/* whiskers */}
-      <path d="M30 62 l-13 -2 M30 67 l-13 3 M98 62 l13 -2 M98 67 l13 3" strokeWidth="1.400" opacity=".6" />
-      {/* a little star charm on a teal collar */}
-      <path d="M46 88 Q64 98 82 88" stroke="#3f3597" strokeWidth="4.500" />
-      <path d="M64 94 l2.200 4.600 5 .6 -3.700 3.400 1 5 -4.500 -2.500 -4.500 2.500 1 -5 -3.700 -3.400 5 -.6 z" fill="#ffd45e" strokeWidth="1.400" transform="translate(0 -4) scale(1)" />
+      {/* tiny mouth */}
+      <path d="M58 68 q3.500 6.500 7 0 q3.500 6.500 7 0" strokeWidth="3" />
+      {/* the bow */}
+      <path d="M32 30 L16 22 L18 40 Z M32 30 L48 22 L46 40 Z" fill={BOW} strokeWidth="2.800" />
+      <circle cx="32" cy="30" r="4.200" fill={BOW} strokeWidth="2.600" />
     </svg>
   );
 }
 
-/** A loafing cat, used as a tiny empty-state doodle. */
+/** A loafing pink cat, used as a tiny empty-state doodle. */
 export function LoafCat({ className }: { className?: string }) {
-  const L = "#2e1146";
   return (
-    <svg viewBox="0 0 120 80" className={className} aria-hidden fill="none" stroke={L} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 68 C10 44 28 34 52 34 C78 34 102 40 106 62 C107 70 100 72 92 72 L22 72 C16 72 12 71 12 68 Z" fill="#c3a2f7" />
-      <path d="M92 72 C108 72 114 58 106 52" strokeWidth="8" /><path d="M92 72 C108 72 114 58 106 52" stroke="#c3a2f7" strokeWidth="3" />
-      <path d="M22 50 C20 36 26 24 32 18 L38 28 C44 26 50 26 56 28 L62 18 C68 24 72 36 70 50 C70 60 58 64 46 64 C34 64 23 60 22 50 Z" fill="#c3a2f7" />
-      <path d="M31 25 l2 -4 l3 7 z M63 25 l-2 -4 l-3 7 z" fill="#d79ac4" strokeWidth="1.6" />
-      <path d="M33 47 q4 4 8 0 M51 47 q4 4 8 0" strokeWidth="2.6" />
-      <path d="M43 52 h6 l-3 3 z" fill="#d79ac4" strokeWidth="1.8" />
+    <svg viewBox="0 0 120 80" className={className} aria-hidden fill="none" stroke={LINE} strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M96 68 C114 68 118 52 108 48" stroke={LINE} strokeWidth="9" />
+      <path d="M96 68 C114 68 118 52 108 48" stroke={PINK} strokeWidth="3.600" />
+      <path d="M12 66 C8 48 12 38 20 32 L22 12 L42 24 Q60 19 78 24 L98 12 L100 32 C108 38 112 50 108 66 C106 74 96 74 90 74 L28 74 C18 74 14 72 12 66 Z" fill={PINK} />
+      <path d="M26 26 L27 19 L35 24 Z M94 26 L93 19 L85 24 Z" fill={PINK_DEEP} stroke="none" />
+      <path d="M38 48 q6 5 12 0 M70 48 q6 5 12 0" strokeWidth="2.800" />
+      <path d="M54 55 q3 5.500 6 0 q3 5.500 6 0" strokeWidth="2.600" />
+      <ellipse cx="30" cy="56" rx="6" ry="3.600" fill={PINK_DEEP} stroke="none" opacity=".65" />
+      <ellipse cx="90" cy="56" rx="6" ry="3.600" fill={PINK_DEEP} stroke="none" opacity=".65" />
+      <path d="M28 24 L18 19 L19 31 Z M28 24 L38 19 L37 31 Z" fill={BOW} strokeWidth="2.200" />
+      <circle cx="28" cy="24" r="3" fill={BOW} strokeWidth="2" />
     </svg>
   );
 }

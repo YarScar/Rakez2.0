@@ -101,10 +101,11 @@ export function Pet() {
     const cx = STAGE_W / 2;
     const cy = STAGE_H * 0.54;
 
-    // a loaf of a cat
-    ctx.fillStyle = c.butter;
-    ctx.strokeStyle = c.ink;
-    ctx.lineWidth = 4;
+    // a loaf of a pink cat: soft pink, thick black outline
+    ctx.fillStyle = "#fff1f8";
+    ctx.strokeStyle = "#14051f";
+    ctx.lineWidth = 6;
+    ctx.lineJoin = "round";
     ctx.beginPath();
     ctx.ellipse(cx, cy + 40, 270, 150, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -122,6 +123,24 @@ export function Pet() {
       ctx.fill();
       ctx.stroke();
     }
+    ctx.fillStyle = "#f56fa8"; // the bow, on the left ear
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 193, cy - 168);
+    ctx.lineTo(cx - 238, cy - 190);
+    ctx.lineTo(cx - 232, cy - 142);
+    ctx.closePath();
+    ctx.moveTo(cx - 193, cy - 168);
+    ctx.lineTo(cx - 148, cy - 190);
+    ctx.lineTo(cx - 154, cy - 142);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx - 193, cy - 168, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.lineWidth = 6;
     ctx.lineCap = "round";
     ctx.beginPath(); // eyes
     if (happy) {
@@ -138,7 +157,9 @@ export function Pet() {
     ctx.beginPath(); // smile
     ctx.arc(cx - 150, cy - 50, 14, 0.15 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
-    ctx.fillStyle = c.pink;
+    ctx.strokeStyle = c.ink;
+    ctx.lineWidth = 4;
+    ctx.fillStyle = "#ff9ec7";
     ctx.globalAlpha = 0.7;
     for (const dx of [-195, -105]) {
       ctx.beginPath();
