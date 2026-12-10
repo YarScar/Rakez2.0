@@ -102,7 +102,7 @@ export function Pet() {
     const cy = STAGE_H * 0.54;
 
     // a loaf of a pink cat: soft pink, thick black outline
-    ctx.fillStyle = "#fff1f8";
+    ctx.fillStyle = "#fffdf8";
     ctx.strokeStyle = "#14051f";
     ctx.lineWidth = 6;
     ctx.lineJoin = "round";
@@ -123,23 +123,16 @@ export function Pet() {
       ctx.fill();
       ctx.stroke();
     }
-    ctx.fillStyle = "#f56fa8"; // the bow, on the left ear
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#b3adb8"; // gray forehead stripes
+    ctx.lineWidth = 9;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(cx - 193, cy - 168);
-    ctx.lineTo(cx - 238, cy - 190);
-    ctx.lineTo(cx - 232, cy - 142);
-    ctx.closePath();
-    ctx.moveTo(cx - 193, cy - 168);
-    ctx.lineTo(cx - 148, cy - 190);
-    ctx.lineTo(cx - 154, cy - 142);
-    ctx.closePath();
-    ctx.fill();
+    for (const dx of [-168, -150, -132]) {
+      ctx.moveTo(cx + dx, cy - 148);
+      ctx.lineTo(cx + dx, cy - 128);
+    }
     ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx - 193, cy - 168, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.strokeStyle = "#14051f";
     ctx.lineWidth = 6;
     ctx.lineCap = "round";
     ctx.beginPath(); // eyes
